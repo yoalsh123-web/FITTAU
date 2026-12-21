@@ -12,22 +12,18 @@ from flask import Flask, render_template
 
 load_dotenv()  # read DB settings and SECRET_KEY from the .env file
 
-import db  # noqa: E402  (after load_dotenv, so db.py sees the settings)
+# TODO: import db  (after load_dotenv, once we write db.py together)
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-only-secret")  # needed for session
-app.teardown_appcontext(db.close_db)
+# TODO: close the DB connection at the end of every request (teardown_appcontext)
 
 
 # ======================= general =======================
 
 @app.route("/")
 def index():
-    stats = db.query_one(
-        "SELECT (SELECT COUNT(*) FROM trainee)  AS trainees, "
-        "       (SELECT COUNT(*) FROM training) AS trainings"
-    )
-    return render_template("index.html", stats=stats)
+    return render_template("index.html")
 
 
 # ======================= login / register (steps 1-2) =======================
