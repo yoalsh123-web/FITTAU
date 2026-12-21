@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Login page - FITTAU CLUB{% endblock %}
+
+{% block content %}
+<h2>LOGIN</h2>
+
+<form action="{{ url_for('login') }}" method="post">
+    <label for="email">EMAIL</label>
+    <input type="email" id="email" name="email" class="form-control" required>
+
+    <label for="password">PASSWORD</label>
+    <input type="password" id="password" name="password" class="form-control" required>
+
+    <button type="submit" class="btn btn-fittau mt-3">SUBMIT</button>
+</form>
+{% endblock %}
