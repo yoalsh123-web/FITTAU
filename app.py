@@ -8,7 +8,7 @@ import os
 
 import mysql.connector
 from dotenv import load_dotenv
-from flask import Flask, render_template
+from flask import Flask, render_template, request, redirect, url_for, session
 
 load_dotenv()  # read DB settings and SECRET_KEY from the .env file
 
