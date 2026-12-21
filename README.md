@@ -17,10 +17,9 @@ ROADMAP.md           requirements -> routes -> SQL, step by step
 ## הרצה מקומית (Windows)
 
 1. ב־MySQL Workbench מריצים את 01-create-tables.sql ואחריו את 03-seed-data.sql.
-2. בתיקיית הפרויקט, בטרמינל:
+2. בתיקיית הפרויקט, בטרמינל של סביבת ה־conda של הקורס:
    ```
-   python -m venv venv
-   venv\Scripts\activate
+   conda activate InformationSystem
    pip install -r requirements.txt
    copy .env.example .env
    ```
