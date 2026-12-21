@@ -15,7 +15,12 @@
         <img src="{{ url_for('static', filename='img/logo.png') }}" alt="FITTAU" height="44">
       </a>
       <div class="navbar-nav ms-auto">
-        {# TODO (step 1): show login / logout links according to session #}
+        {% if session.get("user_id") %}
+          <span class="navbar-text me-3">Hello, {{ session["name"] }}</span>
+          {# TODO: add a Logout link here after writing the /logout route #}
+        {% else %}
+          <a class="nav-link" href="{{ url_for('login') }}">Login</a>
+        {% endif %}
       </div>
     </div>
   </nav>
