@@ -1,0 +1,20 @@
+/* FITTAU brand colors (from the logo) */
+:root {
+  --fittau-purple: #5b2a86;
+  --fittau-light: #b58ee0;
+}
+
+body { background: #faf8fd; }
+
+.fittau-nav {
+  background: #fff;
+  border-bottom: 3px solid var(--fittau-light);
+}
+
+.btn-fittau {
+  background: var(--fittau-purple);
+  color: #fff;
+}
+.btn-fittau:hover { background: #47206a; color: #fff; }
+
+h1, h2, h3 { color: var(--fittau-purple); }

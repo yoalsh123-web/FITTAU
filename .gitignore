@@ -1,0 +1,11 @@
+# Secrets and local settings - never commit
+.env
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
