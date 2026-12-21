@@ -6,16 +6,12 @@
 ## מבנה הפרויקט
 
 ```
-app.py               entry point, registers blueprints
-db.py                the only place that talks to MySQL (query_all / query_one / execute)
-blueprints/
-  auth.py            login, logout, register
-  trainee.py         trainee interface
-  manager.py         manager interface and reports
-templates/           Jinja HTML pages (Bootstrap 5 RTL)
+app.py               all Flask routes, grouped by user type
+db.py                the only file that talks to MySQL (query_all / query_one / execute)
+templates/           Jinja HTML pages, all extend base.html (Bootstrap 5 RTL)
 static/              CSS and logo
 scripts/             one-time helpers (demo passwords)
-ROADMAP.md           requirements -> pages -> SQL, step by step
+ROADMAP.md           requirements -> routes -> SQL, step by step
 ```
 
 ## הרצה מקומית (Windows)
