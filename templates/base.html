@@ -17,7 +17,7 @@
       <div class="navbar-nav ms-auto">
         {% if session.get("user_id") %}
           <span class="navbar-text me-3">Hello, {{ session["name"] }}</span>
-          {# TODO: add a Logout link here after writing the /logout route #}
+          <a class="nav-link" href="{{ url_for('logout') }}">Logout</a>
         {% else %}
           <a class="nav-link" href="{{ url_for('login') }}">Login</a>
         {% endif %}
