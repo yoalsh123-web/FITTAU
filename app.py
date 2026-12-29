@@ -18,7 +18,7 @@ load_dotenv()  # read DB settings and SECRET_KEY from the .env file
 import db
 
 app = Flask(__name__)
-app.secret_key = os.getenv("SECRET_KEY", "dev-only-secret")  # needed for session
+app.secret_key = os.getenv("SECRET_KEY")  # signs the session cookie, login does not work without it
 app.teardown_appcontext(db.close_db)
 
 # Fixed rules of the studio
@@ -815,4 +815,4 @@ def db_error(e):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run()  # debug mode is off, so visitors never see the code when there is an error

@@ -5,9 +5,16 @@ One connection is opened per request (kept on flask.g) and closed at its end.
 All values are passed as parameters (%s), never glued into the SQL text.
 """
 import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import mysql.connector
 from flask import g
+
+
+def israel_offset():
+    """Return the current time difference between Israel and UTC, "+02:00" in winter and "+03:00" in summer."""
+    return datetime.now(ZoneInfo("Asia/Jerusalem")).isoformat()[-6:]
 
 
 def get_db():
@@ -19,6 +26,7 @@ def get_db():
             user=os.getenv("DB_USER"),
             password=os.getenv("DB_PASSWORD"),
             database=os.getenv("DB_NAME"),
+            time_zone=israel_offset(),  # NOW() and CURDATE() return Israel time on any server
         )
     return g.db
 

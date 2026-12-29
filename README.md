@@ -8,7 +8,7 @@
 ```
 app.py               all Flask routes, grouped by user type
 db.py                the only file that talks to MySQL (query_all / query_one / execute)
-templates/           Jinja HTML pages, all extend base.html (Bootstrap 5 RTL)
+templates/           Jinja HTML pages, all extend base.html (Bootstrap 5)
 static/              CSS and logo
 scripts/             one-time helpers (demo passwords)
 ROADMAP.md           requirements -> routes -> SQL, step by step
@@ -23,7 +23,7 @@ ROADMAP.md           requirements -> routes -> SQL, step by step
    pip install -r requirements.txt
    copy .env.example .env
    ```
-3. פותחים את הקובץ .env וכותבים בו את הסיסמה של MySQL.
+3. פותחים את הקובץ .env וכותבים בו את הסיסמה של MySQL, מפתח אקראי ב־SECRET_KEY, וסיסמה למשתמשי הדמו ב־DEMO_PASSWORD.
 4. פעם אחת בלבד, כדי שהסיסמאות של משתמשי הדמו יעבדו:
    ```
    python scripts/set_demo_passwords.py
@@ -32,7 +32,7 @@ ROADMAP.md           requirements -> routes -> SQL, step by step
 
 ## חשבונות לבדיקה
 
-הסיסמה לכל המשתמשים היא `Fittau123!`
+הסיסמה היא הערך שנכתב ב־DEMO_PASSWORD. הסיסמה לאתר החי נמסרת רק בקובץ ההגשה.
 
 | תפקיד | אימייל |
 |---|---|
