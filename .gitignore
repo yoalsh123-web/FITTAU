@@ -9,3 +9,5 @@ venv/
 .vscode/
 .idea/
 .DS_Store
+# Elastic Beanstalk command line settings
+.elasticbeanstalk/
