@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Approve users - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Users waiting for approval</h2>
+
+{% if waiting %}
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>Name</th><th>ID number</th><th>Phone</th><th>Email</th>
+        <th>Registered on</th><th>Health declaration</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for trainee in waiting %}
+      <tr>
+        <td>{{ trainee.first_name }} {{ trainee.last_name }}</td>
+        <td>{{ trainee.trainee_id }}</td>
+        <td>{{ trainee.phone }}</td>
+        <td>{{ trainee.email }}</td>
+        <td>{{ trainee.registration_date.strftime("%d/%m/%Y") }}</td>
+        <td>{{ "Signed" if trainee.signed_health else "Not signed" }}</td>
+        <td>
+          <form action="{{ url_for('approve_users') }}" method="post">
+            <input type="hidden" name="trainee_id" value="{{ trainee.trainee_id }}">
+            <button type="submit" class="btn btn-fittau btn-sm">Approve</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>No users are waiting for approval.</p>
+{% endif %}
+{% endblock %}

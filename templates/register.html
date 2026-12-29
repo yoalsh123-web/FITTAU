@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Register - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Register</h2>
+
+{% if errors %}
+<div class="alert alert-danger">
+  <ul class="mb-0">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{# After an error the form comes back with the values the user typed, except the password #}
+<form action="{{ url_for('register') }}" method="post" class="row g-3">
+  <div class="col-md-6">
+    <label for="first_name" class="form-label">First name</label>
+    <input type="text" id="first_name" name="first_name" class="form-control" maxlength="30" value="{{ form.first_name }}" required>
+  </div>
+  <div class="col-md-6">
+    <label for="last_name" class="form-label">Last name</label>
+    <input type="text" id="last_name" name="last_name" class="form-control" maxlength="30" value="{{ form.last_name }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="trainee_id" class="form-label">ID number</label>
+    <input type="text" id="trainee_id" name="trainee_id" class="form-control" pattern="[0-9]{9}" maxlength="9" title="9 digits" value="{{ form.trainee_id }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="phone" class="form-label">Phone</label>
+    <input type="tel" id="phone" name="phone" class="form-control" maxlength="15" value="{{ form.phone }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="birth_date" class="form-label">Birth date</label>
+    <input type="date" id="birth_date" name="birth_date" class="form-control" value="{{ form.birth_date }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="city" class="form-label">City</label>
+    <input type="text" id="city" name="city" class="form-control" maxlength="40" value="{{ form.city }}" required>
+  </div>
+  <div class="col-md-5">
+    <label for="street" class="form-label">Street</label>
+    <input type="text" id="street" name="street" class="form-control" maxlength="60" value="{{ form.street }}" required>
+  </div>
+  <div class="col-md-3">
+    <label for="house_number" class="form-label">House number</label>
+    <input type="text" id="house_number" name="house_number" class="form-control" maxlength="10" value="{{ form.house_number }}" required>
+  </div>
+  <div class="col-md-6">
+    <label for="email" class="form-label">Email</label>
+    <input type="email" id="email" name="email" class="form-control" maxlength="100" value="{{ form.email }}" required>
+  </div>
+  <div class="col-md-6">
+    <label for="password" class="form-label">Password</label>
+    <input type="password" id="password" name="password" class="form-control" required>
+  </div>
+  <div class="col-12 form-check ms-2">
+    <input type="checkbox" id="signed_health" name="signed_health" class="form-check-input" {% if form.signed_health %}checked{% endif %}>
+    <label for="signed_health" class="form-check-label">I sign the health declaration (you can also sign it later)</label>
+  </div>
+  <div class="col-12">
+    <button type="submit" class="btn btn-fittau">Register</button>
+    <a href="{{ url_for('login') }}" class="ms-3">Already registered? Log in</a>
+  </div>
+</form>
+{% endblock %}

@@ -5,6 +5,7 @@
   <p class="lead">Your fitness studio.</p>
   {% if not session.get("user_id") %}
     <a class="btn btn-fittau btn-lg mt-3" href="{{ url_for('login') }}">Login</a>
+    <a class="btn btn-outline-secondary btn-lg mt-3" href="{{ url_for('register') }}">Register</a>
   {% endif %}
 </div>
 {% endblock %}
