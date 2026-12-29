@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}My trainings - FITTAU{% endblock %}
+
+{# The same table is used for the upcoming and the past trainings #}
+{% macro registrations_table(registrations, can_cancel) %}
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr><th>Date</th><th>Time</th><th>Training</th><th>Difficulty</th><th>Coach</th><th>Paid</th><th>Status</th>{% if can_cancel %}<th></th>{% endif %}</tr>
+    </thead>
+    <tbody>
+      {% for reg in registrations %}
+      <tr>
+        <td>{{ reg.training_date.strftime("%a %d/%m/%Y") }}</td>
+        <td>{{ reg.start_time }} - {{ reg.end_time }}</td>
+        <td>{% if reg.type_name %}Special: {{ reg.type_name }}{% else %}Regular{% endif %}</td>
+        <td>{% if reg.type_name %}{{ reg.difficulty }} / 5{% else %}-{% endif %}</td>
+        <td>{{ reg.coach_name }}</td>
+        <td>{% if reg.amount_paid %}&#8362;{{ reg.amount_paid }}{% else %}-{% endif %}</td>
+        <td>{{ "Cancelled" if reg.is_cancelled else "Registered" }}</td>
+        {% if can_cancel %}
+        <td>
+          {% if not reg.is_cancelled %}
+          <form action="{{ url_for('cancel_registration', training_id=reg.training_id) }}" method="post">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+          </form>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% block content %}
+<h2>My trainings</h2>
+
+<h3>Upcoming</h3>
+{% if upcoming %}
+<p>After you cancel, you cannot register to the same training again, and payments are not refunded.</p>
+{{ registrations_table(upcoming, true) }}
+{% else %}
+<p>You have no upcoming trainings.</p>
+{% endif %}
+
+{% if past %}
+<h3>Past</h3>
+{{ registrations_table(past, false) }}
+{% endif %}
+{% endblock %}

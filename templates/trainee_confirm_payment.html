@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm payment - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Confirm payment</h2>
+<p>
+  {{ training.type_name }}, {{ training.training_date.strftime("%d/%m/%Y") }},
+  {{ training.start_time }} - {{ training.end_time }}, with {{ training.coach_name }}.
+</p>
+<p>You already used your 2 free special trainings of this month. The price of this training is <strong>&#8362;{{ price }}</strong>. It is not refunded if you cancel.</p>
+
+<form action="{{ url_for('register_training', training_id=training.training_id) }}" method="post">
+  <input type="hidden" name="confirmed_price" value="{{ price }}">
+  <button type="submit" class="btn btn-fittau">Pay &#8362;{{ price }} and register</button>
+  <a href="{{ url_for('schedule') }}" class="ms-3">Back to the schedule</a>
+</form>
+{% endblock %}

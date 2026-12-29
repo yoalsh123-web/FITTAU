@@ -20,6 +20,13 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-only-secret")  # needed for session
 app.teardown_appcontext(db.close_db)
 
+# Fixed rules of the studio
+TRAINING_MINUTES = 60        # every training takes one hour
+REGULAR_CAPACITY = 20        # a special training has its own max_participants
+WINDOW_DAYS = 14             # registration window
+MAX_REGULAR_PER_WEEK = 3     # active registrations, Sunday to Saturday
+FREE_SPECIAL_PER_MONTH = 2   # active free registrations, by the month of the training
+
 
 # ======================= access control =======================
 
@@ -245,6 +252,153 @@ def buy_subscription():
         FROM plan
         ORDER BY duration_months""", (last["start_date"], last["start_date"]))
     return render_template("trainee_buy.html", plans=plans)
+
+
+# ----- schedule and registrations -----
+
+# Every training with its times, coach, capacity and number of free places.
+# Only active registrations are counted, and LEFT JOIN keeps trainings that nobody registered to.
+TRAINING_SELECT = f"""
+    SELECT t.training_id, t.training_date, t.type_name, st.difficulty, st.price,
+           TIME_FORMAT(t.start_time, '%H:%i') AS start_time,
+           TIME_FORMAT(t.start_time + INTERVAL {TRAINING_MINUTES} MINUTE, '%H:%i') AS end_time,
+           CONCAT(c.first_name, ' ', c.last_name) AS coach_name,
+           GREATEST(IFNULL(st.max_participants, {REGULAR_CAPACITY}) - COUNT(r.trainee_id), 0) AS free_places,
+           TIMESTAMP(t.training_date, t.start_time) <= NOW() AS started,
+           TIMESTAMP(t.training_date, t.start_time) <= NOW() + INTERVAL {WINDOW_DAYS} DAY AS in_window
+    FROM training t
+    JOIN coach c ON c.coach_id = t.coach_id
+    LEFT JOIN special_type st ON st.type_name = t.type_name
+    LEFT JOIN registration r ON r.training_id = t.training_id AND r.is_cancelled = FALSE
+"""
+
+
+@app.route("/trainee/schedule")
+def schedule():
+    """The trainings of the next 14 days. Only for a trainee with an active subscription."""
+    if get_subscription(session["user_id"])["status"] != "Active":
+        flash("The schedule is open only with an active subscription.", "warning")
+        return redirect(url_for("my_subscription"))
+    trainings = db.query_all(TRAINING_SELECT + """
+        GROUP BY t.training_id
+        HAVING started = FALSE AND in_window = TRUE
+        ORDER BY t.training_date, t.start_time""")
+    # training_id -> is_cancelled, to show what this trainee already did
+    mine = {r["training_id"]: r["is_cancelled"] for r in
+            db.query_all("SELECT training_id, is_cancelled FROM registration WHERE trainee_id = %s",
+                         (session["user_id"],))}
+    return render_template("trainee_schedule.html", trainings=trainings, mine=mine)
+
+
+def find_registration_problem(trainee_id, training):
+    """Check the registration rules. Return a message if registration is not allowed, or None."""
+    if training is None:
+        return "This training does not exist."
+    if training["started"]:
+        return "This training has already started."
+    if not training["in_window"]:
+        return f"Registration opens {WINDOW_DAYS} days before the training."
+
+    existing = db.query_one("SELECT is_cancelled FROM registration WHERE trainee_id = %s AND training_id = %s",
+                            (trainee_id, training["training_id"]))
+    if existing and existing["is_cancelled"]:
+        return "You cancelled this training, so you cannot register to it again."
+    if existing:
+        return "You are already registered to this training."
+    if training["free_places"] == 0:
+        return "This training is full."
+
+    if training["type_name"] is None:
+        # YEARWEEK(date, 0) gives the same number to all the days from Sunday to Saturday
+        week = db.query_one("""
+            SELECT COUNT(*) AS regular_count
+            FROM registration r
+            JOIN training t ON t.training_id = r.training_id
+            WHERE r.trainee_id = %s AND r.is_cancelled = FALSE AND t.type_name IS NULL
+              AND YEARWEEK(t.training_date, 0) = YEARWEEK(%s, 0)""", (trainee_id, training["training_date"]))
+        if week["regular_count"] >= MAX_REGULAR_PER_WEEK:
+            return f"You already have {MAX_REGULAR_PER_WEEK} regular trainings in this week (Sunday to Saturday)."
+    return None
+
+
+def get_price_to_pay(trainee_id, training):
+    """Return 0, or the price of a special training when the free ones of its month are used."""
+    if training["type_name"] is None:
+        return 0
+    month = db.query_one("""
+        SELECT COUNT(*) AS free_count
+        FROM registration r
+        JOIN training t ON t.training_id = r.training_id
+        WHERE r.trainee_id = %s AND r.is_cancelled = FALSE AND r.amount_paid = 0
+          AND t.type_name IS NOT NULL
+          AND YEAR(t.training_date) = YEAR(%s) AND MONTH(t.training_date) = MONTH(%s)""",
+        (trainee_id, training["training_date"], training["training_date"]))
+    return 0 if month["free_count"] < FREE_SPECIAL_PER_MONTH else training["price"]
+
+
+@app.route("/trainee/register/<int:training_id>", methods=["POST"])
+def register_training(training_id):
+    trainee_id = session["user_id"]
+    # FOR UPDATE locks these rows until the end of the request, so two registrations
+    # at the same moment are checked one after the other and cannot pass the limits.
+    db.query_one("SELECT trainee_id FROM trainee WHERE trainee_id = %s FOR UPDATE", (trainee_id,))
+    db.query_one("SELECT training_id FROM training WHERE training_id = %s FOR UPDATE", (training_id,))
+
+    if get_subscription(trainee_id)["status"] != "Active":
+        flash("You can register to trainings only with an active subscription.", "warning")
+        return redirect(url_for("my_subscription"))
+
+    training = db.query_one(TRAINING_SELECT + "WHERE t.training_id = %s GROUP BY t.training_id", (training_id,))
+    problem = find_registration_problem(trainee_id, training)
+    if problem:
+        flash(problem, "danger")
+        return redirect(url_for("schedule"))
+
+    price = get_price_to_pay(trainee_id, training)
+    # The payment is approved only if the trainee confirmed exactly this price
+    if price > 0 and request.form.get("confirmed_price") != str(price):
+        return render_template("trainee_confirm_payment.html", training=training, price=price)
+
+    db.execute("INSERT INTO registration (trainee_id, training_id, amount_paid) VALUES (%s, %s, %s)",
+               (trainee_id, training_id, price))
+    flash("You are registered to the training.", "success")
+    return redirect(url_for("my_trainings"))
+
+
+@app.route("/trainee/my")
+def my_trainings():
+    """All the registrations of the trainee. Open also without an active subscription."""
+    registrations = db.query_all(f"""
+        SELECT t.training_id, t.training_date, t.type_name, st.difficulty, r.is_cancelled, r.amount_paid,
+               TIME_FORMAT(t.start_time, '%H:%i') AS start_time,
+               TIME_FORMAT(t.start_time + INTERVAL {TRAINING_MINUTES} MINUTE, '%H:%i') AS end_time,
+               CONCAT(c.first_name, ' ', c.last_name) AS coach_name,
+               TIMESTAMP(t.training_date, t.start_time) <= NOW() AS started
+        FROM registration r
+        JOIN training t ON t.training_id = r.training_id
+        JOIN coach c ON c.coach_id = t.coach_id
+        LEFT JOIN special_type st ON st.type_name = t.type_name
+        WHERE r.trainee_id = %s
+        ORDER BY t.training_date, t.start_time""", (session["user_id"],))
+    upcoming = [r for r in registrations if not r["started"]]
+    past = [r for r in registrations if r["started"]]
+    return render_template("trainee_my.html", upcoming=upcoming, past=past[::-1])
+
+
+@app.route("/trainee/cancel/<int:training_id>", methods=["POST"])
+def cancel_registration(training_id):
+    """Cancel a future registration. The row stays for the reports, and payments are not refunded."""
+    changed = db.execute("""
+        UPDATE registration r
+        JOIN training t ON t.training_id = r.training_id
+        SET r.is_cancelled = TRUE
+        WHERE r.trainee_id = %s AND r.training_id = %s AND r.is_cancelled = FALSE
+          AND TIMESTAMP(t.training_date, t.start_time) > NOW()""", (session["user_id"], training_id))
+    if changed:
+        flash("The registration was cancelled.", "success")
+    else:
+        flash("Only an active registration to a future training can be cancelled.", "danger")
+    return redirect(url_for("my_trainings"))
 
 
 # ======================= manager =======================

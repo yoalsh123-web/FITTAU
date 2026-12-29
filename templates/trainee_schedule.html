@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Schedule - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Training schedule</h2>
+<p>Trainings of the next 14 days.</p>
+
+{% if trainings %}
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr><th>Date</th><th>Time</th><th>Training</th><th>Difficulty</th><th>Coach</th><th>Free places</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for training in trainings %}
+      <tr>
+        <td>{{ training.training_date.strftime("%a %d/%m/%Y") }}</td>
+        <td>{{ training.start_time }} - {{ training.end_time }}</td>
+        <td>{% if training.type_name %}Special: {{ training.type_name }}{% else %}Regular{% endif %}</td>
+        <td>{% if training.type_name %}{{ training.difficulty }} / 5{% else %}-{% endif %}</td>
+        <td>{{ training.coach_name }}</td>
+        <td>{{ training.free_places }}</td>
+        <td>
+          {% if training.training_id in mine %}
+            {{ "Cancelled" if mine[training.training_id] else "Registered" }}
+          {% elif training.free_places == 0 %}
+            Full
+          {% else %}
+          <form action="{{ url_for('register_training', training_id=training.training_id) }}" method="post">
+            <button type="submit" class="btn btn-fittau btn-sm">Register</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>There are no trainings in the next 14 days.</p>
+{% endif %}
+{% endblock %}
