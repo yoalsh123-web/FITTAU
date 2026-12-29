@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Buy a subscription - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Buy a subscription</h2>
+
+<div class="row g-3">
+  {% for plan in plans %}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <h3>{{ plan.plan_name }}</h3>
+        <p class="fs-4 mb-1">&#8362;{{ plan.price }}</p>
+        <p>{{ plan.duration_months }} month{{ "s" if plan.duration_months > 1 }}, from {{ plan.start_date.strftime("%d/%m/%Y") }} to {{ plan.end_date.strftime("%d/%m/%Y") }}</p>
+        <form action="{{ url_for('buy_subscription') }}" method="post">
+          <input type="hidden" name="plan_name" value="{{ plan.plan_name }}">
+          <button type="submit" class="btn btn-fittau">Pay &#8362;{{ plan.price }}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<p class="mt-3"><a href="{{ url_for('my_subscription') }}">Back to my subscription</a></p>
+{% endblock %}

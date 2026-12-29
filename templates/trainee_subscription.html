@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}My subscription - FITTAU{% endblock %}
+
+{% block content %}
+<h2>My subscription</h2>
+
+{% if sub.status == "Active" %}
+<div class="alert alert-success">Your {{ sub.period.plan_name }} subscription is active, from {{ sub.period.start_date.strftime("%d/%m/%Y") }} to {{ sub.period.end_date.strftime("%d/%m/%Y") }}.</div>
+{% elif sub.status == "Not signed" %}
+<div class="alert alert-warning">Your {{ sub.period.plan_name }} subscription is paid until {{ sub.period.end_date.strftime("%d/%m/%Y") }}, but it is not active until you sign the health declaration.</div>
+{% elif sub.status == "Future" %}
+<div class="alert alert-info">Your {{ sub.period.plan_name }} subscription starts on {{ sub.period.start_date.strftime("%d/%m/%Y") }} and ends on {{ sub.period.end_date.strftime("%d/%m/%Y") }}.</div>
+{% elif sub.status == "Expired" %}
+<div class="alert alert-danger">Your subscription ended on {{ sub.period.end_date.strftime("%d/%m/%Y") }}.</div>
+{% else %}
+<div class="alert alert-secondary">You do not have a subscription yet.</div>
+{% endif %}
+
+<p>
+  Health declaration:
+  {% if sub.signed_health %}<strong>signed</strong>{% else %}<strong>not signed</strong>{% endif %}
+</p>
+{% if not sub.signed_health %}
+<form action="{{ url_for('sign_health') }}" method="post" class="mb-3">
+  <button type="submit" class="btn btn-fittau">I sign the health declaration</button>
+</form>
+{% endif %}
+
+<a class="btn btn-fittau" href="{{ url_for('buy_subscription') }}">Buy a subscription</a>
+
+{% if sub.periods %}
+<h3 class="mt-4">My purchases</h3>
+<div class="table-responsive">
+  <table class="table">
+    <thead>
+      <tr><th>Plan</th><th>Purchased on</th><th>Starts</th><th>Ends</th><th>Paid</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for period in sub.periods %}
+      <tr>
+        <td>{{ period.plan_name }}</td>
+        <td>{{ period.purchase_time.strftime("%d/%m/%Y %H:%M") }}</td>
+        <td>{{ period.start_date.strftime("%d/%m/%Y") }}</td>
+        <td>{{ period.end_date.strftime("%d/%m/%Y") }}</td>
+        <td>&#8362;{{ period.amount_paid }}</td>
+        <td>{{ period.period_status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

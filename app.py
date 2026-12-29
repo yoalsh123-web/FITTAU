@@ -163,6 +163,89 @@ def register():
 
 # ======================= trainee =======================
 
+def get_subscription(trainee_id):
+    """
+    Return the subscription of a trainee: status, signed_health, period and all the periods.
+    Status is one of: Active, Not signed, Future, Expired, None.
+    The last day of a period is start_date + duration_months - 1 day. It is calculated, not stored.
+    """
+    trainee = db.query_one("SELECT signed_health FROM trainee WHERE trainee_id = %s", (trainee_id,))
+    periods = db.query_all("""
+        SELECT p.plan_name, p.purchase_time, p.start_date, p.amount_paid,
+               DATE_ADD(p.start_date, INTERVAL pl.duration_months MONTH) - INTERVAL 1 DAY AS end_date,
+               CASE
+                 WHEN p.start_date > CURDATE() THEN 'Future'
+                 WHEN CURDATE() < DATE_ADD(p.start_date, INTERVAL pl.duration_months MONTH) THEN 'Current'
+                 ELSE 'Ended'
+               END AS period_status
+        FROM purchase p
+        JOIN plan pl ON pl.plan_name = p.plan_name
+        WHERE p.trainee_id = %s
+        ORDER BY p.start_date""", (trainee_id,))
+    current = [p for p in periods if p["period_status"] == "Current"]
+    future = [p for p in periods if p["period_status"] == "Future"]
+
+    if current:
+        # A paid period is valid only together with a signed health declaration
+        status = "Active" if trainee["signed_health"] else "Not signed"
+        period = current[0]
+    elif future:
+        status, period = "Future", future[0]
+    elif periods:
+        status, period = "Expired", periods[-1]
+    else:
+        status, period = "None", None
+    return {"status": status, "period": period, "periods": periods, "signed_health": trainee["signed_health"]}
+
+
+@app.route("/trainee/subscription")
+def my_subscription():
+    return render_template("trainee_subscription.html", sub=get_subscription(session["user_id"]))
+
+
+@app.route("/trainee/health", methods=["POST"])
+def sign_health():
+    db.execute("UPDATE trainee SET signed_health = TRUE WHERE trainee_id = %s", (session["user_id"],))
+    flash("The health declaration was signed.", "success")
+    return redirect(url_for("my_subscription"))
+
+
+@app.route("/trainee/buy", methods=["GET", "POST"])
+def buy_subscription():
+    """Show the plans with their dates and prices, and buy one of them."""
+    trainee = db.query_one("SELECT approved FROM trainee WHERE trainee_id = %s", (session["user_id"],))
+    if not trainee["approved"]:
+        flash("Only an approved trainee can buy a subscription.", "danger")
+        return redirect(url_for("my_subscription"))
+
+    # A new period starts today, or on the day after the last period that was bought.
+    last = db.query_one("""
+        SELECT GREATEST(CURDATE(), IFNULL(MAX(DATE_ADD(p.start_date, INTERVAL pl.duration_months MONTH)), CURDATE()))
+                   AS start_date,
+               IFNULL(MAX(p.purchase_no), 0) + 1 AS purchase_no
+        FROM purchase p
+        JOIN plan pl ON pl.plan_name = p.plan_name
+        WHERE p.trainee_id = %s""", (session["user_id"],))
+
+    if request.method == "POST":
+        plan = db.query_one("SELECT plan_name, price FROM plan WHERE plan_name = %s", (request.form.get("plan_name"),))
+        if plan is None:
+            flash("Please choose a plan.", "danger")
+            return redirect(url_for("buy_subscription"))
+        # amount_paid keeps the price of today, so a later price change does not affect it
+        db.execute("""INSERT INTO purchase (trainee_id, purchase_no, purchase_time, start_date, amount_paid, plan_name)
+                      VALUES (%s, %s, NOW(), %s, %s, %s)""",
+                   (session["user_id"], last["purchase_no"], last["start_date"], plan["price"], plan["plan_name"]))
+        flash(f"You bought the {plan['plan_name']} subscription.", "success")
+        return redirect(url_for("my_subscription"))
+
+    plans = db.query_all("""
+        SELECT plan_name, price, duration_months, CAST(%s AS DATE) AS start_date,
+               DATE_ADD(CAST(%s AS DATE), INTERVAL duration_months MONTH) - INTERVAL 1 DAY AS end_date
+        FROM plan
+        ORDER BY duration_months""", (last["start_date"], last["start_date"]))
+    return render_template("trainee_buy.html", plans=plans)
+
 
 # ======================= manager =======================
 
