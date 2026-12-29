@@ -5,7 +5,7 @@
 {% block content %}
 <h2>Schedule a new training</h2>
 
-<form action="{{ url_for('new_training') }}" method="get" class="row g-3 align-items-end mb-4">
+<form action="{{ url_for('new_training') }}" method="get" class="form-box row g-3 mx-0 align-items-end mb-4">
   <div class="col-md-4">
     <label for="training_date" class="form-label">Date</label>
     <input type="date" id="training_date" name="training_date" class="form-control" value="{{ training_date or '' }}" required>

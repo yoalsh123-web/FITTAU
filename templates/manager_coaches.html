@@ -38,7 +38,7 @@
   </ul>
 </div>
 {% endif %}
-<form action="{{ url_for('manager_coaches') }}" method="post" class="row g-3">
+<form action="{{ url_for('manager_coaches') }}" method="post" class="form-box row g-3 mx-0">
   <div class="col-md-4">
     <label for="first_name" class="form-label">First name</label>
     <input type="text" id="first_name" name="first_name" class="form-control" maxlength="30" value="{{ form.first_name }}" required>

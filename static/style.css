@@ -1,20 +1,65 @@
-/* FITTAU brand colors (from the logo) */
+/* FITTAU design: black header, strong headings, sharp corners, purple from the logo */
 :root {
+  --fittau-black: #0d0b10;
   --fittau-purple: #5b2a86;
-  --fittau-light: #b58ee0;
+  --fittau-light: #c9a5f5;
+  --fittau-font: "Anton", Impact, sans-serif;
 }
 
-body { background: #faf8fd; }
+body { background: #f5f3f8; display: flex; flex-direction: column; min-height: 100vh; }
+main { flex: 1; }
 
-.fittau-nav {
-  background: #fff;
-  border-bottom: 3px solid var(--fittau-light);
-}
+/* ----- headings ----- */
+h1, h2, h3, h4 { font-family: var(--fittau-font); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; }
+h2 { font-size: 2.2rem; margin-bottom: 1.25rem; padding-left: 0.9rem; border-left: 6px solid var(--fittau-purple); }
+h3 { font-size: 1.4rem; margin-top: 1.75rem; color: var(--fittau-purple); }
+h4 { font-size: 1.05rem; }
 
-.btn-fittau {
-  background: var(--fittau-purple);
+/* ----- header and footer ----- */
+.fittau-nav { background: var(--fittau-black); border-bottom: 3px solid var(--fittau-light); }
+.fittau-nav .navbar-brand img { background: #fff; padding: 2px 8px; }
+.fittau-nav .nav-link { color: #fff; font-weight: 600; }
+.fittau-nav .nav-link:hover, .fittau-nav .nav-link:focus { color: var(--fittau-light); }
+.fittau-nav .navbar-text { color: var(--fittau-light); }
+.fittau-footer { background: var(--fittau-black); color: #cfc8d8; }
+
+/* ----- buttons and form fields ----- */
+.btn, .form-control, .form-select, .alert, .card { border-radius: 0; }
+.btn { font-weight: 600; }
+.btn-fittau { background: var(--fittau-purple); color: #fff; }
+.btn-fittau:hover, .btn-fittau:focus { background: #43205f; color: #fff; }
+.btn-light-purple { background: var(--fittau-light); color: var(--fittau-black); }
+.btn-light-purple:hover, .btn-light-purple:focus { background: #fff; color: var(--fittau-black); }
+.form-control:focus, .form-select:focus { border-color: var(--fittau-purple); box-shadow: 0 0 0 0.2rem rgba(91, 42, 134, 0.25); }
+.form-box { background: #fff; border: 1px solid #ddd6e6; border-top: 4px solid var(--fittau-purple); padding: 1.5rem; }
+.form-box-small { max-width: 440px; margin: 0 auto; }
+
+/* ----- tables and reports ----- */
+.table { background: #fff; }
+.table thead th { background: var(--fittau-black); color: #fff; white-space: nowrap; }
+.table tfoot th { border-top: 2px solid var(--fittau-black); }
+.report-number { background: #fff; border-top: 4px solid var(--fittau-purple); padding: 1rem; text-align: center; }
+.report-number strong { display: block; font-family: var(--fittau-font); font-weight: 400; font-size: 2.6rem; line-height: 1.2; }
+
+/* ----- home page ----- */
+.hero {
+  background: radial-gradient(circle at 80% 20%, #5b2a86 0%, transparent 55%), var(--fittau-black);
   color: #fff;
+  padding: 6rem 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
 }
-.btn-fittau:hover { background: #47206a; color: #fff; }
+.hero h1 { font-size: clamp(3rem, 10vw, 6.5rem); line-height: 1.05; }
+.hero h1 span { color: var(--fittau-light); }
+.hero-logo { background: #fff; max-width: 100%; }
 
-h1, h2, h3 { color: var(--fittau-purple); }
+/* The parts of the home page slide up one after the other */
+.rise { animation: rise 0.8s ease-out both; }
+.rise-2 { animation-delay: 0.2s; }
+.rise-3 { animation-delay: 0.4s; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rise { animation: none; } }

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Reports - FITTAU{% endblock %}
+
+{# Used twice: for trainings that took place and for upcoming trainings #}
+{% macro activity_table(rows) %}
+<div class="table-responsive">
+  <table class="table">
+    <thead>
+      <tr><th>Training</th><th>Trainings</th><th>Registrations</th><th>Cancelled</th><th>Active</th><th>Places</th><th>Occupancy</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.training_type }}</td><td>{{ row.trainings }}</td><td>{{ row.registrations }}</td><td>{{ row.cancelled }}</td>
+        <td>{{ row.active }}</td><td>{{ row.places }}</td><td>{{ "%.1f"|format(100 * row.active / row.places) }}%</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% if rows %}
+    {% set places = rows|sum(attribute="places") %}
+    {% set active = rows|sum(attribute="active") %}
+    <tfoot>
+      <tr>
+        <th>Total</th><th>{{ rows|sum(attribute="trainings") }}</th><th>{{ rows|sum(attribute="registrations") }}</th><th>{{ rows|sum(attribute="cancelled") }}</th>
+        <th>{{ active }}</th><th>{{ places }}</th><th>{{ "%.1f"|format(100 * active / places) }}%</th>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+</div>
+{% endmacro %}
+
+{% block content %}
+<h2>Reports</h2>
+
+<h3>1. Subscriptions today</h3>
+<div class="row g-3 mb-4">
+  <div class="col-sm-4"><div class="report-number"><strong>{{ subscriptions.active }}</strong>Active</div></div>
+  <div class="col-sm-4"><div class="report-number"><strong>{{ subscriptions.not_active }}</strong>Not active</div></div>
+  <div class="col-sm-4"><div class="report-number"><strong>{{ subscriptions.waiting }}</strong>Waiting for approval</div></div>
+</div>
+
+<h3>2. Income by month</h3>
+<p>Subscriptions are counted in the month of the purchase. Extra payments for special trainings are counted in the month of the training, and include cancelled registrations because they are not refunded.</p>
+<div class="table-responsive">
+  <table class="table">
+    <thead><tr><th>Month</th><th>Subscriptions</th><th>Extra payments</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for row in income %}
+      <tr>
+        <td>{{ row.month }}</td><td>&#8362;{{ "{:,.2f}".format(row.subscriptions) }}</td><td>&#8362;{{ "{:,.2f}".format(row.extra) }}</td><td>&#8362;{{ "{:,.2f}".format(row.total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th>Total</th><th>&#8362;{{ "{:,.2f}".format(income|sum(attribute="subscriptions")) }}</th><th>&#8362;{{ "{:,.2f}".format(income|sum(attribute="extra")) }}</th><th>&#8362;{{ "{:,.2f}".format(income|sum(attribute="total")) }}</th>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+<h3>3. Training activity</h3>
+<p>Occupancy is the active registrations out of all the places.</p>
+<h4>Trainings that took place</h4>
+{{ activity_table(held) }}
+<h4>Upcoming trainings</h4>
+{{ activity_table(upcoming) }}
+{% endblock %}

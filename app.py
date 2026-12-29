@@ -747,6 +747,60 @@ def edit_training(training_id):
                            coaches=get_active_coaches(), pairs=pairs)
 
 
+# ----- reports -----
+
+@app.route("/manager/reports")
+def manager_reports():
+    """Three reports: subscriptions, income by month, and training activity."""
+    # Report 1. A subscription is active when the trainee signed and a paid period includes today,
+    # the same rule as in get_subscription. SUM over a condition counts the rows where it is true.
+    subscriptions = db.query_one("""
+        SELECT IFNULL(SUM(approved AND is_active), 0) AS active,
+               IFNULL(SUM(approved AND NOT is_active), 0) AS not_active,
+               IFNULL(SUM(NOT approved), 0) AS waiting
+        FROM (SELECT tr.approved,
+                     tr.signed_health AND EXISTS (
+                         SELECT 1
+                         FROM purchase p
+                         JOIN plan pl ON pl.plan_name = p.plan_name
+                         WHERE p.trainee_id = tr.trainee_id
+                           AND p.start_date <= CURDATE()
+                           AND CURDATE() < DATE_ADD(p.start_date, INTERVAL pl.duration_months MONTH)) AS is_active
+              FROM trainee tr) AS trainee_status""")
+
+    # Report 2. Extra payments include cancelled registrations, because there are no refunds.
+    # The payment date of a registration is not stored, so it is counted in the month of the training.
+    income = db.query_all("""
+        SELECT month, SUM(subscriptions) AS subscriptions, SUM(extra) AS extra, SUM(subscriptions + extra) AS total
+        FROM (SELECT DATE_FORMAT(purchase_time, '%Y-%m') AS month, amount_paid AS subscriptions, 0 AS extra
+              FROM purchase
+              UNION ALL
+              SELECT DATE_FORMAT(t.training_date, '%Y-%m'), 0, r.amount_paid
+              FROM registration r
+              JOIN training t ON t.training_id = r.training_id
+              WHERE r.amount_paid > 0) AS payments
+        GROUP BY month
+        ORDER BY month""")
+
+    # Report 3. places = capacity of one training * number of trainings of this type.
+    activity = db.query_all(f"""
+        SELECT IFNULL(t.type_name, 'Regular') AS training_type,
+               TIMESTAMP(t.training_date, t.start_time) <= NOW() AS started,
+               COUNT(DISTINCT t.training_id) AS trainings,
+               COUNT(r.trainee_id) AS registrations,
+               COUNT(CASE WHEN r.is_cancelled = TRUE THEN 1 END) AS cancelled,
+               COUNT(CASE WHEN r.is_cancelled = FALSE THEN 1 END) AS active,
+               IFNULL(MAX(st.max_participants), {REGULAR_CAPACITY}) * COUNT(DISTINCT t.training_id) AS places
+        FROM training t
+        LEFT JOIN special_type st ON st.type_name = t.type_name
+        LEFT JOIN registration r ON r.training_id = t.training_id
+        GROUP BY t.type_name, started
+        ORDER BY t.type_name IS NOT NULL, t.type_name""")
+    return render_template("manager_reports.html", subscriptions=subscriptions, income=income,
+                           held=[a for a in activity if a["started"]],
+                           upcoming=[a for a in activity if not a["started"]])
+
+
 # ======================= errors =======================
 
 @app.errorhandler(404)

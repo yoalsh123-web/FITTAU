@@ -1,11 +1,30 @@
 {% extends "base.html" %}
-{% block content %}
-<div class="text-center py-5">
-  <h1 class="fw-bold">Welcome to FITTAU</h1>
-  <p class="lead">Your fitness studio.</p>
-  {% if not session.get("user_id") %}
-    <a class="btn btn-fittau btn-lg mt-3" href="{{ url_for('login') }}">Login</a>
-    <a class="btn btn-outline-secondary btn-lg mt-3" href="{{ url_for('register') }}">Register</a>
-  {% endif %}
-</div>
+
+{# The home page has its own full-width design instead of the regular content area #}
+{% block main %}
+<main class="hero">
+  <div class="container">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <h1 class="rise">Welcome to <span>FITTAU</span></h1>
+        <p class="lead rise rise-2">Your fitness studio.</p>
+        <div class="rise rise-3">
+          {% if session.get("role") == "manager" %}
+            <a class="btn btn-light-purple btn-lg me-2 mt-2" href="{{ url_for('manager_schedule') }}">Schedule</a>
+            <a class="btn btn-outline-light btn-lg mt-2" href="{{ url_for('manager_reports') }}">Reports</a>
+          {% elif session.get("role") == "trainee" %}
+            <a class="btn btn-light-purple btn-lg me-2 mt-2" href="{{ url_for('schedule') }}">Schedule</a>
+            <a class="btn btn-outline-light btn-lg mt-2" href="{{ url_for('my_subscription') }}">My subscription</a>
+          {% else %}
+            <a class="btn btn-light-purple btn-lg me-2 mt-2" href="{{ url_for('register') }}">Register</a>
+            <a class="btn btn-outline-light btn-lg mt-2" href="{{ url_for('login') }}">Login</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-lg-5 text-center rise rise-2">
+        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" class="hero-logo">
+      </div>
+    </div>
+  </div>
+</main>
 {% endblock %}
