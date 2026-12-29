@@ -6,6 +6,7 @@ All routes are in this file, grouped by user type (see ROADMAP.md).
 """
 import os
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 import mysql.connector
 from dotenv import load_dotenv
@@ -103,31 +104,48 @@ REGISTER_FIELDS = [
 ]
 
 
-def find_register_errors(form, password):
-    """Check the registration form and return a list of messages (empty = valid)."""
+# The same for the form that adds a coach
+COACH_FIELDS = [("coach_id", "ID number", 9)] + REGISTER_FIELDS[1:5]
+
+
+def find_text_errors(form, fields):
+    """Check that every field is filled and fits its column. Return a list of messages."""
     errors = []
-    for name, label, max_length in REGISTER_FIELDS:
+    for name, label, max_length in fields:
         if not form[name]:
             errors.append(f"{label} is required.")
         elif len(form[name]) > max_length:
             errors.append(f"{label} can have up to {max_length} characters.")
-    if not password:
-        errors.append("Password is required.")
-    if errors:
-        return errors
+    return errors
 
-    if not (form["trainee_id"].isascii() and form["trainee_id"].isdigit() and len(form["trainee_id"]) == 9):
+
+def find_person_errors(form, id_field):
+    """Check the ID number, phone and birth date of a trainee or a coach."""
+    errors = []
+    if not (form[id_field].isascii() and form[id_field].isdigit() and len(form[id_field]) == 9):
         errors.append("ID number must have exactly 9 digits.")
     phone_digits = form["phone"].replace("-", "")
     if not (phone_digits.isascii() and phone_digits.isdigit()):
         errors.append("Phone can contain only digits and dashes.")
-    if "@" not in form["email"]:
-        errors.append("Email is not valid.")
     try:
         if date.fromisoformat(form["birth_date"]) >= date.today():
             errors.append("Birth date must be in the past.")
     except ValueError:
         errors.append("Birth date is not valid.")
+    return errors
+
+
+def find_register_errors(form, password):
+    """Check the registration form and return a list of messages (empty = valid)."""
+    errors = find_text_errors(form, REGISTER_FIELDS)
+    if not password:
+        errors.append("Password is required.")
+    if errors:
+        return errors
+
+    errors = find_person_errors(form, "trainee_id")
+    if "@" not in form["email"]:
+        errors.append("Email is not valid.")
 
     # A user is a trainee or a manager, never both, so look in the two tables
     if db.query_one("""SELECT trainee_id AS id FROM trainee WHERE trainee_id = %s
@@ -262,12 +280,15 @@ TRAINING_SELECT = f"""
     SELECT t.training_id, t.training_date, t.type_name, st.difficulty, st.price,
            TIME_FORMAT(t.start_time, '%H:%i') AS start_time,
            TIME_FORMAT(t.start_time + INTERVAL {TRAINING_MINUTES} MINUTE, '%H:%i') AS end_time,
-           CONCAT(c.first_name, ' ', c.last_name) AS coach_name,
+           t.coach_id, CONCAT(c.first_name, ' ', c.last_name) AS coach_name,
+           CONCAT(m.first_name, ' ', m.last_name) AS manager_name,
+           COUNT(r.trainee_id) AS registered,
            GREATEST(IFNULL(st.max_participants, {REGULAR_CAPACITY}) - COUNT(r.trainee_id), 0) AS free_places,
            TIMESTAMP(t.training_date, t.start_time) <= NOW() AS started,
            TIMESTAMP(t.training_date, t.start_time) <= NOW() + INTERVAL {WINDOW_DAYS} DAY AS in_window
     FROM training t
     JOIN coach c ON c.coach_id = t.coach_id
+    JOIN manager m ON m.manager_id = t.manager_id
     LEFT JOIN special_type st ON st.type_name = t.type_name
     LEFT JOIN registration r ON r.training_id = t.training_id AND r.is_cancelled = FALSE
 """
@@ -421,6 +442,309 @@ def approve_users():
                               WHERE approved = FALSE
                               ORDER BY registration_date, trainee_id""")
     return render_template("manager_approve.html", waiting=waiting)
+
+
+# ----- subscribers -----
+
+@app.route("/manager/trainees")
+def manager_trainees():
+    """All the trainees with the status and dates of their subscription."""
+    trainees = db.query_all("SELECT * FROM trainee ORDER BY last_name, first_name, trainee_id")
+    for trainee in trainees:
+        trainee["sub"] = get_subscription(trainee["trainee_id"])  # the same rule the trainee sees
+    return render_template("manager_trainees.html", trainees=trainees)
+
+
+@app.route("/manager/trainees/<trainee_id>")
+def manager_trainee(trainee_id):
+    """The personal details and all the purchases of one trainee."""
+    trainee = db.query_one("SELECT * FROM trainee WHERE trainee_id = %s", (trainee_id,))
+    if trainee is None:
+        return render_template("error.html", message="This trainee does not exist."), 404
+    return render_template("manager_trainee.html", trainee=trainee, sub=get_subscription(trainee_id))
+
+
+# ----- coaches and certifications -----
+
+@app.route("/manager/coaches", methods=["GET", "POST"])
+def manager_coaches():
+    """List the coaches and add a new one."""
+    form, errors = {}, []
+    if request.method == "POST":
+        form = {name: request.form.get(name, "").strip() for name, label, max_length in COACH_FIELDS}
+        errors = find_text_errors(form, COACH_FIELDS) or find_person_errors(form, "coach_id")
+        if not errors and db.query_one("SELECT coach_id FROM coach WHERE coach_id = %s", (form["coach_id"],)):
+            errors.append("A coach with this ID number already exists.")
+        if not errors:
+            db.execute("""INSERT INTO coach (coach_id, first_name, last_name, phone, birth_date)
+                          VALUES (%s, %s, %s, %s, %s)""",
+                       (form["coach_id"], form["first_name"], form["last_name"], form["phone"], form["birth_date"]))
+            flash("The coach was added. You can choose certifications now.", "success")
+            return redirect(url_for("manager_coach", coach_id=form["coach_id"]))
+
+    coaches = db.query_all("""
+        SELECT c.coach_id, c.first_name, c.last_name, c.phone, c.birth_date, c.removal_date,
+               GROUP_CONCAT(ce.type_name ORDER BY ce.type_name SEPARATOR ', ') AS certifications
+        FROM coach c
+        LEFT JOIN certification ce ON ce.coach_id = c.coach_id
+        GROUP BY c.coach_id
+        ORDER BY c.removal_date IS NOT NULL, c.first_name, c.last_name""")
+    return render_template("manager_coaches.html", coaches=coaches, form=form, errors=errors)
+
+
+@app.route("/manager/coaches/<coach_id>", methods=["GET", "POST"])
+def manager_coach(coach_id):
+    """Show one coach and update the certifications."""
+    coach = db.query_one("SELECT * FROM coach WHERE coach_id = %s FOR UPDATE", (coach_id,))
+    if coach is None:
+        return render_template("error.html", message="This coach does not exist."), 404
+    all_types = [t["type_name"] for t in db.query_all("SELECT type_name FROM special_type ORDER BY type_name")]
+    current = [c["type_name"] for c in
+               db.query_all("SELECT type_name FROM certification WHERE coach_id = %s", (coach_id,))]
+
+    if request.method == "POST":
+        if coach["removal_date"]:
+            flash("This coach was removed from the studio.", "danger")
+            return redirect(url_for("manager_coach", coach_id=coach_id))
+        chosen = [t for t in all_types if t in request.form.getlist("type_name")]
+        added = [t for t in chosen if t not in current]
+        removed = [t for t in current if t not in chosen]
+        # A certification cannot be removed while the coach has a future training of this type
+        for type_name in removed:
+            future = db.query_one("""SELECT COUNT(*) AS trainings FROM training
+                                     WHERE coach_id = %s AND type_name = %s
+                                       AND TIMESTAMP(training_date, start_time) > NOW()""", (coach_id, type_name))
+            if future["trainings"] > 0:
+                flash(f"{type_name} cannot be removed: the coach is assigned to {future['trainings']} future "
+                      f"trainings of this type. Replace the coach in them first.", "danger")
+                return redirect(url_for("manager_coach", coach_id=coach_id))
+        db.execute_all(
+            [("INSERT INTO certification (coach_id, type_name) VALUES (%s, %s)", (coach_id, t)) for t in added] +
+            [("DELETE FROM certification WHERE coach_id = %s AND type_name = %s", (coach_id, t)) for t in removed])
+        flash("The certifications were saved.", "success")
+        return redirect(url_for("manager_coach", coach_id=coach_id))
+    return render_template("manager_coach.html", coach=coach, all_types=all_types, current=current)
+
+
+@app.route("/manager/coaches/<coach_id>/remove", methods=["POST"])
+def remove_coach(coach_id):
+    """Mark the coach as removed. The row stays, and so do the trainings the coach is assigned to."""
+    changed = db.execute("UPDATE coach SET removal_date = CURDATE() WHERE coach_id = %s AND removal_date IS NULL",
+                         (coach_id,))
+    if changed:
+        flash("The coach was removed. Trainings that were already assigned did not change.", "success")
+    else:
+        flash("This coach is not active.", "warning")
+    return redirect(url_for("manager_coaches"))
+
+
+# ----- special training types and plan prices -----
+
+def parse_price(text):
+    """Return the price as a Decimal, or None if it is not a positive number with up to 2 decimals."""
+    try:
+        price = Decimal(text)
+    except InvalidOperation:
+        return None
+    if not price.is_finite() or not 0 < price <= Decimal("999999.99") or price != round(price, 2):
+        return None
+    return price
+
+
+def parse_int(text, low, high):
+    """Return the text as an integer between low and high, or None."""
+    if text.isascii() and text.isdigit() and low <= int(text) <= high:
+        return int(text)
+    return None
+
+
+@app.route("/manager/types", methods=["GET", "POST"])
+def manager_types():
+    """List the special training types, create a type, or update one (action = create / update)."""
+    if request.method == "POST":
+        type_name = request.form.get("type_name", "").strip()
+        price = parse_price(request.form.get("price", ""))
+        difficulty = parse_int(request.form.get("difficulty", ""), 1, 5)
+        max_participants = parse_int(request.form.get("max_participants", ""), 1, 20)
+        exists = db.query_one("SELECT type_name FROM special_type WHERE type_name = %s", (type_name,))
+        creating = request.form.get("action") == "create"
+
+        if not type_name or len(type_name) > 50:
+            flash("Name is required, up to 50 characters.", "danger")
+        elif price is None:
+            flash("Price must be a positive number.", "danger")
+        elif difficulty is None:
+            flash("Difficulty must be a whole number from 1 to 5.", "danger")
+        elif max_participants is None:
+            flash("Max participants must be a whole number from 1 to 20.", "danger")
+        elif creating and exists:
+            flash("A training type with this name already exists.", "danger")
+        elif creating:
+            db.execute("""INSERT INTO special_type (type_name, price, difficulty, max_participants)
+                          VALUES (%s, %s, %s, %s)""", (type_name, price, difficulty, max_participants))
+            flash("The training type was created. Certify a coach before you schedule it.", "success")
+        elif not exists:
+            flash("This training type does not exist.", "danger")
+        else:
+            # Payments keep their own amount_paid, so a new price does not change them
+            db.execute("""UPDATE special_type SET price = %s, difficulty = %s, max_participants = %s
+                          WHERE type_name = %s""", (price, difficulty, max_participants, type_name))
+            flash("The training type was updated.", "success")
+        return redirect(url_for("manager_types"))
+
+    types = db.query_all("SELECT * FROM special_type ORDER BY type_name")
+    return render_template("manager_types.html", types=types)
+
+
+@app.route("/manager/plans", methods=["GET", "POST"])
+def manager_plans():
+    """Show the subscription plans and update a price."""
+    if request.method == "POST":
+        plan_name = request.form.get("plan_name", "")
+        price = parse_price(request.form.get("price", ""))
+        if not db.query_one("SELECT plan_name FROM plan WHERE plan_name = %s", (plan_name,)):
+            flash("This plan does not exist.", "danger")
+        elif price is None:
+            flash("Price must be a positive number.", "danger")
+        else:
+            db.execute("UPDATE plan SET price = %s WHERE plan_name = %s", (price, plan_name))
+            flash("The price was updated.", "success")
+        return redirect(url_for("manager_plans"))
+    return render_template("manager_plans.html", plans=db.query_all("SELECT * FROM plan ORDER BY duration_months"))
+
+
+# ----- schedule and assignments -----
+
+@app.route("/manager/schedule")
+def manager_schedule():
+    """All the future trainings, also after the 14 days that trainees can see."""
+    trainings = db.query_all(TRAINING_SELECT + """
+        GROUP BY t.training_id
+        HAVING started = FALSE
+        ORDER BY t.training_date, t.start_time""")
+    return render_template("manager_schedule.html", trainings=trainings)
+
+
+def get_active_coaches():
+    return db.query_all("""SELECT coach_id, CONCAT(first_name, ' ', last_name) AS coach_name
+                           FROM coach WHERE removal_date IS NULL ORDER BY coach_name""")
+
+
+def get_certified_pairs():
+    """Every special type with every active coach that is certified for it."""
+    return db.query_all("""SELECT ce.type_name, c.coach_id, CONCAT(c.first_name, ' ', c.last_name) AS coach_name
+                           FROM certification ce
+                           JOIN coach c ON c.coach_id = ce.coach_id
+                           WHERE c.removal_date IS NULL
+                           ORDER BY ce.type_name, coach_name""")
+
+
+def read_assignment():
+    """The coach list sends "coach_id" for a regular training and "coach_id:type_name" for a special one."""
+    coach_id, _, type_name = request.form.get("assignment", "").partition(":")
+    return coach_id, type_name or None
+
+
+def find_assignment_problem(coach_id, type_name):
+    """Only an active coach can be assigned, and to a special training only a certified one."""
+    # FOR UPDATE: the coach cannot be removed or lose a certification until this request ends
+    coach = db.query_one("SELECT removal_date FROM coach WHERE coach_id = %s FOR UPDATE", (coach_id,))
+    if coach is None or coach["removal_date"]:
+        return "Please choose an active coach."
+    if type_name and not db.query_one("SELECT coach_id FROM certification WHERE coach_id = %s AND type_name = %s",
+                                      (coach_id, type_name)):
+        return "This coach is not certified for this training type."
+    return None
+
+
+@app.route("/manager/trainings/new", methods=["GET", "POST"])
+def new_training():
+    """Choose a date, see the fixed slots of its weekday, and schedule a training in a free one."""
+    date_text = request.values.get("training_date", "")
+    if not date_text:
+        return render_template("manager_new_training.html", training_date=None)
+    try:
+        training_date = date.fromisoformat(date_text)
+    except ValueError:
+        flash("Please choose a valid date.", "danger")
+        return redirect(url_for("new_training"))
+
+    if request.method == "POST":
+        coach_id, type_name = read_assignment()
+        problem = find_assignment_problem(coach_id, type_name)
+
+    # DAYOFWEEK gives 1 = Sunday ... 7 = Saturday, the same numbers as slot_day
+    slots = db.query_all("""
+        SELECT TIME_FORMAT(s.start_time, '%H:%i') AS start_time, s.slot_type, t.training_id,
+               TIMESTAMP(%s, s.start_time) <= NOW() AS started
+        FROM slot s
+        LEFT JOIN training t ON t.training_date = %s AND t.start_time = s.start_time
+        WHERE s.slot_day = DAYOFWEEK(%s)
+        ORDER BY s.start_time""", (training_date, training_date, training_date))
+
+    if request.method == "POST":
+        slot = next((s for s in slots if s["start_time"] == request.form.get("start_time")), None)
+        if slot is None:
+            problem = "There is no fixed slot at this time on this day."
+        elif slot["started"]:
+            problem = "A training can be scheduled only in the future."
+        elif slot["training_id"]:
+            problem = "There is already a training in this slot."
+        elif (slot["slot_type"] == "special") != (type_name is not None):
+            problem = "The training does not match the type of the slot."
+        if problem:
+            flash(problem, "danger")
+            return redirect(url_for("new_training", training_date=training_date))
+
+        # The date must exist in calendar before the training. IGNORE skips it if it is already there.
+        db.execute_all([
+            ("INSERT IGNORE INTO calendar (cal_date, week_day) VALUES (%s, DAYOFWEEK(%s))",
+             (training_date, training_date)),
+            ("""INSERT INTO training (training_date, start_time, type_name, coach_id, manager_id)
+                VALUES (%s, %s, %s, %s, %s)""",
+             (training_date, slot["start_time"], type_name, coach_id, session["user_id"]))])
+        flash("The training was scheduled.", "success")
+        return redirect(url_for("new_training", training_date=training_date))
+
+    return render_template("manager_new_training.html", training_date=training_date, slots=slots,
+                           coaches=get_active_coaches(), pairs=get_certified_pairs())
+
+
+@app.route("/manager/trainings/<int:training_id>", methods=["GET", "POST"])
+def edit_training(training_id):
+    """Replace the coach of a future training, or change the type of a special one."""
+    # The lock stops new registrations while the type is being changed
+    db.query_one("SELECT training_id FROM training WHERE training_id = %s FOR UPDATE", (training_id,))
+    if request.method == "POST":
+        coach_id, type_name = read_assignment()
+        problem = find_assignment_problem(coach_id, type_name)
+
+    training = db.query_one(TRAINING_SELECT + "WHERE t.training_id = %s GROUP BY t.training_id", (training_id,))
+    if training is None:
+        return render_template("error.html", message="This training does not exist."), 404
+    if training["started"]:
+        flash("Only a future training can be changed.", "danger")
+        return redirect(url_for("manager_schedule"))
+
+    if request.method == "POST":
+        if (training["type_name"] is None) != (type_name is None):
+            problem = "A regular training cannot become special, or the opposite."
+        elif type_name != training["type_name"] and training["registered"] > 0:
+            problem = "The type cannot be changed while the training has active registrations."
+        if problem:
+            flash(problem, "danger")
+            return redirect(url_for("edit_training", training_id=training_id))
+        # manager_id keeps the last manager that changed the training. Registrations are not touched.
+        db.execute("UPDATE training SET coach_id = %s, type_name = %s, manager_id = %s WHERE training_id = %s",
+                   (coach_id, type_name, session["user_id"], training_id))
+        flash("The training was updated.", "success")
+        return redirect(url_for("manager_schedule"))
+
+    pairs = get_certified_pairs()
+    if training["registered"] > 0:  # only the coach can be replaced
+        pairs = [p for p in pairs if p["type_name"] == training["type_name"]]
+    return render_template("manager_edit_training.html", training=training,
+                           coaches=get_active_coaches(), pairs=pairs)
 
 
 # ======================= errors =======================

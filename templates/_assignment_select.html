@@ -1,0 +1,19 @@
+{# The list of coaches that can be assigned. Special training: every type with its certified coaches.
+   Uses: is_special, coaches, pairs, selected (the current value, may be empty) #}
+<select name="assignment" class="form-select" aria-label="Coach" required>
+  <option value="">Choose {{ "a type and a coach" if is_special else "a coach" }}</option>
+  {% if is_special %}
+    {% for type_name, type_pairs in pairs|groupby("type_name") %}
+    <optgroup label="{{ type_name }}">
+      {% for pair in type_pairs %}
+      {% set value = pair.coach_id ~ ":" ~ pair.type_name %}
+      <option value="{{ value }}" {% if value == selected %}selected{% endif %}>{{ pair.type_name }} - {{ pair.coach_name }}</option>
+      {% endfor %}
+    </optgroup>
+    {% endfor %}
+  {% else %}
+    {% for coach in coaches %}
+    <option value="{{ coach.coach_id }}" {% if coach.coach_id == selected %}selected{% endif %}>{{ coach.coach_name }}</option>
+    {% endfor %}
+  {% endif %}
+</select>

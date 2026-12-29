@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}{{ coach.first_name }} {{ coach.last_name }} - FITTAU{% endblock %}
+
+{% block content %}
+<h2>{{ coach.first_name }} {{ coach.last_name }}</h2>
+
+{% if coach.removal_date %}
+<p>This coach was removed on {{ coach.removal_date.strftime("%d/%m/%Y") }}.</p>
+{% else %}
+<h3>Certifications</h3>
+<form action="{{ url_for('manager_coach', coach_id=coach.coach_id) }}" method="post">
+  {% for type_name in all_types %}
+  <div class="form-check">
+    <input type="checkbox" id="type{{ loop.index }}" name="type_name" value="{{ type_name }}" class="form-check-input" {% if type_name in current %}checked{% endif %}>
+    <label for="type{{ loop.index }}" class="form-check-label">{{ type_name }}</label>
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-fittau mt-3">Save certifications</button>
+</form>
+
+<h3 class="mt-4">Remove from the studio</h3>
+<p>The coach will not be available for new trainings. Trainings that were already assigned stay with this coach until you replace the coach in them.</p>
+<form action="{{ url_for('remove_coach', coach_id=coach.coach_id) }}" method="post">
+  <button type="submit" class="btn btn-outline-danger">Remove coach</button>
+</form>
+{% endif %}
+<p class="mt-3"><a href="{{ url_for('manager_coaches') }}">Back to all coaches</a></p>
+{% endblock %}

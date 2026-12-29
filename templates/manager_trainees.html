@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Trainees - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Trainees and subscriptions</h2>
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr><th>Name</th><th>ID number</th><th>Phone</th><th>Email</th><th>Subscription</th><th>Plan</th><th>Starts</th><th>Ends</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for trainee in trainees %}
+      <tr>
+        <td>{{ trainee.first_name }} {{ trainee.last_name }}</td>
+        <td>{{ trainee.trainee_id }}</td>
+        <td>{{ trainee.phone }}</td>
+        <td>{{ trainee.email }}</td>
+        <td>{{ trainee.sub.status if trainee.approved else "Waiting for approval" }}</td>
+        {% if trainee.sub.period %}
+        <td>{{ trainee.sub.period.plan_name }}</td>
+        <td>{{ trainee.sub.period.start_date.strftime("%d/%m/%Y") }}</td>
+        <td>{{ trainee.sub.period.end_date.strftime("%d/%m/%Y") }}</td>
+        {% else %}
+        <td>-</td><td>-</td><td>-</td>
+        {% endif %}
+        <td><a href="{{ url_for('manager_trainee', trainee_id=trainee.trainee_id) }}">Details</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

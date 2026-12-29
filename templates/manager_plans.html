@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Plans - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Subscription plans</h2>
+<p>A new price applies to new purchases only.</p>
+{% for plan in plans %}
+<form action="{{ url_for('manager_plans') }}" method="post" class="row g-3 align-items-end mb-3">
+  <input type="hidden" name="plan_name" value="{{ plan.plan_name }}">
+  <div class="col-md-4">
+    <label for="price{{ loop.index }}" class="form-label">{{ plan.plan_name }} ({{ plan.duration_months }} month{{ "s" if plan.duration_months > 1 }}), price in &#8362;</label>
+    <input type="number" id="price{{ loop.index }}" name="price" value="{{ plan.price }}" min="0.01" step="0.01" class="form-control" required>
+  </div>
+  <div class="col-md-2">
+    <button type="submit" class="btn btn-fittau">Update price</button>
+  </div>
+</form>
+{% endfor %}
+{% endblock %}

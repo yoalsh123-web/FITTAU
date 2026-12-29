@@ -18,6 +18,11 @@
         {% if session.get("user_id") %}
           {% if session["role"] == "manager" %}
             <a class="nav-link" href="{{ url_for('approve_users') }}">Approve users</a>
+            <a class="nav-link" href="{{ url_for('manager_trainees') }}">Trainees</a>
+            <a class="nav-link" href="{{ url_for('manager_schedule') }}">Schedule</a>
+            <a class="nav-link" href="{{ url_for('manager_coaches') }}">Coaches</a>
+            <a class="nav-link" href="{{ url_for('manager_types') }}">Special types</a>
+            <a class="nav-link" href="{{ url_for('manager_plans') }}">Plans</a>
           {% else %}
             <a class="nav-link" href="{{ url_for('schedule') }}">Schedule</a>
             <a class="nav-link" href="{{ url_for('my_trainings') }}">My trainings</a>

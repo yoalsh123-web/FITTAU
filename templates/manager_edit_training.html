@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Change a training - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Change a training</h2>
+<p>
+  {{ training.type_name or "Regular training" }}, {{ training.training_date.strftime("%a %d/%m/%Y") }},
+  {{ training.start_time }} - {{ training.end_time }}.
+  Coach: {{ training.coach_name }}. Active registrations: {{ training.registered }}.
+</p>
+{% if training.type_name and training.registered %}
+<p>The type cannot be changed because there are active registrations. You can replace the coach.</p>
+{% endif %}
+
+<form action="{{ url_for('edit_training', training_id=training.training_id) }}" method="post" class="col-md-6">
+  {% with is_special = training.type_name is not none,
+          selected = training.coach_id ~ ":" ~ training.type_name if training.type_name else training.coach_id %}
+    {% include "_assignment_select.html" %}
+  {% endwith %}
+  <button type="submit" class="btn btn-fittau mt-3">Save</button>
+</form>
+<p class="mt-3"><a href="{{ url_for('manager_schedule') }}">Back to the schedule</a></p>
+{% endblock %}

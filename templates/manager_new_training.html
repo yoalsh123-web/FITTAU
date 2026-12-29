@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Schedule a training - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Schedule a new training</h2>
+
+<form action="{{ url_for('new_training') }}" method="get" class="row g-3 align-items-end mb-4">
+  <div class="col-md-4">
+    <label for="training_date" class="form-label">Date</label>
+    <input type="date" id="training_date" name="training_date" class="form-control" value="{{ training_date or '' }}" required>
+  </div>
+  <div class="col-md-3">
+    <button type="submit" class="btn btn-fittau">Show slots</button>
+  </div>
+</form>
+
+{% if training_date %}
+<h3>{{ training_date.strftime("%A %d/%m/%Y") }}</h3>
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Time</th><th>Type</th><th>Assign</th></tr></thead>
+    <tbody>
+      {% for slot in slots %}
+      <tr>
+        <td>{{ slot.start_time }}</td>
+        <td>{{ slot.slot_type|capitalize }}</td>
+        <td>
+          {% if slot.training_id %}
+            Already scheduled
+          {% elif slot.started %}
+            In the past
+          {% else %}
+          <form action="{{ url_for('new_training') }}" method="post" class="d-flex gap-2">
+            <input type="hidden" name="training_date" value="{{ training_date }}">
+            <input type="hidden" name="start_time" value="{{ slot.start_time }}">
+            {% with is_special = slot.slot_type == "special", selected = "" %}
+              {% include "_assignment_select.html" %}
+            {% endwith %}
+            <button type="submit" class="btn btn-fittau btn-sm">Schedule</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+<p><a href="{{ url_for('manager_schedule') }}">Back to the schedule</a></p>
+{% endblock %}

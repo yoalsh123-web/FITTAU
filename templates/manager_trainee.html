@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}{{ trainee.first_name }} {{ trainee.last_name }} - FITTAU{% endblock %}
+
+{% block content %}
+<h2>{{ trainee.first_name }} {{ trainee.last_name }}</h2>
+<table class="table">
+  <tr><th>ID number</th><td>{{ trainee.trainee_id }}</td></tr>
+  <tr><th>Phone</th><td>{{ trainee.phone }}</td></tr>
+  <tr><th>Email</th><td>{{ trainee.email }}</td></tr>
+  <tr><th>Birth date</th><td>{{ trainee.birth_date.strftime("%d/%m/%Y") }}</td></tr>
+  <tr><th>Address</th><td>{{ trainee.street }} {{ trainee.house_number }}, {{ trainee.city }}</td></tr>
+  <tr><th>Registered on</th><td>{{ trainee.registration_date.strftime("%d/%m/%Y") }}</td></tr>
+  <tr><th>Approved</th><td>{{ "Yes" if trainee.approved else "No" }}</td></tr>
+  <tr><th>Health declaration</th><td>{{ "Signed" if trainee.signed_health else "Not signed" }}</td></tr>
+  <tr><th>Subscription</th><td>{{ sub.status }}</td></tr>
+</table>
+
+<h3>Purchases</h3>
+{% if sub.periods %}
+<div class="table-responsive">
+  <table class="table">
+    <thead>
+      <tr><th>Plan</th><th>Purchased on</th><th>Starts</th><th>Ends</th><th>Paid</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for period in sub.periods %}
+      <tr>
+        <td>{{ period.plan_name }}</td>
+        <td>{{ period.purchase_time.strftime("%d/%m/%Y %H:%M") }}</td>
+        <td>{{ period.start_date.strftime("%d/%m/%Y") }}</td>
+        <td>{{ period.end_date.strftime("%d/%m/%Y") }}</td>
+        <td>&#8362;{{ period.amount_paid }}</td>
+        <td>{{ period.period_status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>No purchases yet.</p>
+{% endif %}
+<p><a href="{{ url_for('manager_trainees') }}">Back to all trainees</a></p>
+{% endblock %}
