@@ -2,29 +2,53 @@
 
 {# The home page has its own full-width design instead of the regular content area #}
 {% block main %}
-<main class="hero">
-  <div class="container">
-    <div class="row align-items-center g-4">
-      <div class="col-lg-7">
-        <h1 class="rise">Welcome to <span>FITTAU</span></h1>
-        <p class="lead rise rise-2">Your fitness studio.</p>
-        <div class="rise rise-3">
-          {% if session.get("role") == "manager" %}
-            <a class="btn btn-light-purple btn-lg me-2 mt-2" href="{{ url_for('manager_schedule') }}">Schedule</a>
-            <a class="btn btn-outline-light btn-lg mt-2" href="{{ url_for('manager_reports') }}">Reports</a>
-          {% elif session.get("role") == "trainee" %}
-            <a class="btn btn-light-purple btn-lg me-2 mt-2" href="{{ url_for('schedule') }}">Schedule</a>
-            <a class="btn btn-outline-light btn-lg mt-2" href="{{ url_for('my_subscription') }}">My subscription</a>
-          {% else %}
-            <a class="btn btn-light-purple btn-lg me-2 mt-2" href="{{ url_for('register') }}">Register</a>
-            <a class="btn btn-outline-light btn-lg mt-2" href="{{ url_for('login') }}">Login</a>
-          {% endif %}
-        </div>
-      </div>
-      <div class="col-lg-5 text-center rise rise-2">
-        <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" class="hero-logo">
+<main class="d-flex flex-column">
+  <section class="hero">
+    <div class="container">
+      <p class="hero-title rise">Your fitness studio</p>
+      <h1 class="rise rise-2">Welcome to FITTAU</h1>
+      <div class="rise rise-3">
+        {% if session.get("role") == "manager" %}
+          <a class="btn btn-fittau m-1" href="{{ url_for('manager_schedule') }}">Schedule</a>
+          <a class="btn btn-outline-fittau m-1" href="{{ url_for('manager_reports') }}">Reports</a>
+        {% elif session.get("role") == "trainee" %}
+          <a class="btn btn-fittau m-1" href="{{ url_for('schedule') }}">Schedule</a>
+          <a class="btn btn-outline-fittau m-1" href="{{ url_for('my_subscription') }}">My subscription</a>
+        {% else %}
+          <a class="btn btn-fittau m-1" href="{{ url_for('register') }}">Register</a>
+          <a class="btn btn-outline-fittau m-1" href="{{ url_for('login') }}">Login</a>
+        {% endif %}
       </div>
     </div>
-  </div>
+  </section>
+
+  {% if not session.get("user_id") %}
+  <section class="container py-5">
+    <h2>Start training</h2>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="card h-100"><div class="card-body d-flex flex-column">
+          <h3>Register</h3>
+          <p>Open an account. A manager approves it before your first login.</p>
+          <a class="btn btn-fittau mt-auto" href="{{ url_for('register') }}">Register</a>
+        </div></div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100"><div class="card-body d-flex flex-column">
+          <h3>Buy a subscription</h3>
+          <p>Choose a monthly or a yearly plan and sign the health declaration.</p>
+          <a class="btn btn-fittau mt-auto" href="{{ url_for('login') }}">Login</a>
+        </div></div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100"><div class="card-body d-flex flex-column">
+          <h3>Pick a training</h3>
+          <p>See the schedule and the free places in every training.</p>
+          <a class="btn btn-fittau mt-auto" href="{{ url_for('login') }}">Login</a>
+        </div></div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
 </main>
 {% endblock %}

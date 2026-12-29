@@ -9,7 +9,7 @@
 <p>This coach was removed on {{ coach.removal_date.strftime("%d/%m/%Y") }}.</p>
 {% else %}
 <h3>Certifications</h3>
-<form action="{{ url_for('manager_coach', coach_id=coach.coach_id) }}" method="post">
+<form action="{{ url_for('manager_coach', coach_id=coach.coach_id) }}" method="post" class="form-box">
   {% for type_name in all_types %}
   <div class="form-check">
     <input type="checkbox" id="type{{ loop.index }}" name="type_name" value="{{ type_name }}" class="form-check-input" {% if type_name in current %}checked{% endif %}>

@@ -13,7 +13,7 @@
 <p>The type cannot be changed because there are active registrations. You can replace the coach.</p>
 {% endif %}
 
-<form action="{{ url_for('edit_training', training_id=training.training_id) }}" method="post" class="col-md-6">
+<form action="{{ url_for('edit_training', training_id=training.training_id) }}" method="post" class="form-box col-md-6">
   {% with is_special = training.type_name is not none,
           selected = training.coach_id ~ ":" ~ training.type_name if training.type_name else training.coach_id %}
     {% include "_assignment_select.html" %}

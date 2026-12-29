@@ -1,58 +1,98 @@
-/* FITTAU design: black header, strong headings, sharp corners, purple from the logo */
+/* FITTAU design: black and gold, poster headings, sharp corners.
+   To change the accent color of the whole site, change only --accent. */
 :root {
-  --fittau-black: #0d0b10;
-  --fittau-purple: #5b2a86;
-  --fittau-light: #c9a5f5;
-  --fittau-font: "Anton", Impact, sans-serif;
+  --accent: #ffd200;
+  --black: #000;
+  --dark: #191919;
+  --field: #e6e6e6;
+  --line: #a6a6a6;
+  --poster-font: "Abril Fatface", Georgia, serif;
+  --title-font: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --text-font: "Barlow", Arial, sans-serif;
 }
 
-body { background: #f5f3f8; display: flex; flex-direction: column; min-height: 100vh; }
+body { background: #fff; color: var(--black); font-family: var(--text-font); display: flex; flex-direction: column; min-height: 100vh; }
 main { flex: 1; }
+a { color: var(--black); }
+a:hover { color: #555; }
 
 /* ----- headings ----- */
-h1, h2, h3, h4 { font-family: var(--fittau-font); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; }
-h2 { font-size: 2.2rem; margin-bottom: 1.25rem; padding-left: 0.9rem; border-left: 6px solid var(--fittau-purple); }
-h3 { font-size: 1.4rem; margin-top: 1.75rem; color: var(--fittau-purple); }
-h4 { font-size: 1.05rem; }
+h1, h2 { font-family: var(--poster-font); font-weight: 400; text-transform: uppercase; letter-spacing: 0.03em; text-align: center; }
+h2 { font-size: clamp(1.9rem, 5vw, 2.6rem); margin: 1rem 0 1.5rem; }
+h3, h4 { font-family: var(--title-font); font-weight: 700; text-transform: uppercase; }
+h3 { font-size: 1.7rem; margin-top: 2.25rem; }
+h4 { font-size: 1.25rem; margin-top: 1.25rem; }
 
 /* ----- header and footer ----- */
-.fittau-nav { background: var(--fittau-black); border-bottom: 3px solid var(--fittau-light); }
-.fittau-nav .navbar-brand img { background: #fff; padding: 2px 8px; }
+.fittau-nav { background: var(--dark); }
+.fittau-nav .navbar-brand img { background: #fff; padding: 2px 8px; }  /* the logo is purple, so it needs a light background */
 .fittau-nav .nav-link { color: #fff; font-weight: 600; }
-.fittau-nav .nav-link:hover, .fittau-nav .nav-link:focus { color: var(--fittau-light); }
-.fittau-nav .navbar-text { color: var(--fittau-light); }
-.fittau-footer { background: var(--fittau-black); color: #cfc8d8; }
+.fittau-nav .nav-link:hover, .fittau-nav .nav-link:focus { color: var(--accent); }
+.fittau-nav .navbar-text { color: var(--accent); }
+.fittau-footer { background: var(--dark); color: #ccc; }
 
 /* ----- buttons and form fields ----- */
-.btn, .form-control, .form-select, .alert, .card { border-radius: 0; }
-.btn { font-weight: 600; }
-.btn-fittau { background: var(--fittau-purple); color: #fff; }
-.btn-fittau:hover, .btn-fittau:focus { background: #43205f; color: #fff; }
-.btn-light-purple { background: var(--fittau-light); color: var(--fittau-black); }
-.btn-light-purple:hover, .btn-light-purple:focus { background: #fff; color: var(--fittau-black); }
-.form-control:focus, .form-select:focus { border-color: var(--fittau-purple); box-shadow: 0 0 0 0.2rem rgba(91, 42, 134, 0.25); }
-.form-box { background: #fff; border: 1px solid #ddd6e6; border-top: 4px solid var(--fittau-purple); padding: 1.5rem; }
-.form-box-small { max-width: 440px; margin: 0 auto; }
+.btn, .form-control, .form-select, .form-check-input, .alert, .card, .navbar-toggler { border-radius: 0 !important; }
+.btn { font-family: var(--title-font); font-weight: 700; font-size: 1.15rem; text-transform: uppercase; padding: 0.35rem 1.4rem; }
+.btn-sm { font-size: 1rem; padding: 0.15rem 0.8rem; }
+.btn-fittau { background: var(--accent); color: var(--black); }
+.btn-fittau:hover, .btn-fittau:focus { background: var(--black); color: var(--accent); border-color: var(--accent); }
+.btn-outline-fittau { border-color: var(--accent); color: var(--accent); }
+.btn-outline-fittau:hover, .btn-outline-fittau:focus { background: var(--accent); color: var(--black); }
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--accent); box-shadow: 0 0 0 0.2rem rgba(0, 0, 0, 0.25); }
+.form-check-input:checked { background-color: var(--black); border-color: var(--black); }
 
-/* ----- tables and reports ----- */
-.table { background: #fff; }
-.table thead th { background: var(--fittau-black); color: #fff; white-space: nowrap; }
-.table tfoot th { border-top: 2px solid var(--fittau-black); }
-.report-number { background: #fff; border-top: 4px solid var(--fittau-purple); padding: 1rem; text-align: center; }
-.report-number strong { display: block; font-family: var(--fittau-font); font-weight: 400; font-size: 2.6rem; line-height: 1.2; }
+/* A form on a black panel with an accent border */
+.form-box { background: var(--black); color: #fff; border: 2px solid var(--accent); padding: 1.5rem; }
+.form-box h2, .form-box .form-label { color: var(--accent); }
+.form-box.row { margin-top: 0; padding-top: 0.5rem; }  /* Bootstrap moves a row up, over the heading */
+.form-box a { color: #fff; display: inline-block; }
+.form-box .form-control, .form-box .form-select { background-color: var(--field); border-color: var(--field); color: var(--black); }
+.form-box .form-control:focus, .form-box .form-select:focus, .form-box .form-check-input:focus { box-shadow: 0 0 0 0.2rem var(--accent); }
+.form-box .form-check-input:checked { background-color: var(--accent); border-color: var(--accent); }
+.form-box .form-check-input:checked[type=checkbox] { --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23000' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e"); }
+.form-box-small { max-width: 460px; margin: 1.5rem auto; padding: 2rem; }
+
+/* ----- cards, tables and reports ----- */
+.card { border-color: var(--line); text-align: center; }
+.card h3 { margin-top: 0.5rem; }
+.table { border: 1px solid var(--line); }
+.table > :not(caption) > * > * { padding: 0.6rem 0.75rem; border-color: var(--line); }
+.table thead th { background: var(--black); color: var(--accent); font-family: var(--title-font); font-size: 1.1rem; text-transform: uppercase; white-space: nowrap; }
+.table .form-control { min-width: 5.5rem; }
+.table tfoot th { border-top: 2px solid var(--black); }
+.report-number { background: var(--black); color: #fff; padding: 1rem; text-align: center; }
+.report-number strong { display: block; color: var(--accent); font-family: var(--poster-font); font-weight: 400; font-size: 2.8rem; line-height: 1.2; }
 
 /* ----- home page ----- */
 .hero {
-  background: radial-gradient(circle at 80% 20%, #5b2a86 0%, transparent 55%), var(--fittau-black);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #000 30%, #2b2b2b);
   color: #fff;
-  padding: 6rem 0;
+  text-align: center;
+  min-height: 70vh;
   flex: 1;
   display: flex;
   align-items: center;
 }
-.hero h1 { font-size: clamp(3rem, 10vw, 6.5rem); line-height: 1.05; }
-.hero h1 span { color: var(--fittau-light); }
-.hero-logo { background: #fff; max-width: 100%; }
+/* The runner of the logo, very light, behind the text */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 5% auto auto 3%;
+  width: min(62vw, 850px);
+  aspect-ratio: 1.03;
+  background: url("img/runner.png") center / contain no-repeat;
+  opacity: 0.14;
+}
+.hero .container { position: relative; padding-top: 4rem; padding-bottom: 4rem; }
+.hero h1 { font-size: clamp(2.6rem, 9vw, 6rem); line-height: 1.05; max-width: 10em; margin: 0 auto 1.5rem; }
+.hero-title { color: var(--accent); font-family: var(--title-font); font-weight: 700; font-size: 1.7rem; margin: 0; }
+@media (max-width: 767px) {
+  .hero::before { width: 130vw; left: -15%; }
+  .table-responsive td { white-space: nowrap; }  /* wide tables scroll sideways on a phone */
+}
 
 /* The parts of the home page slide up one after the other */
 .rise { animation: rise 0.8s ease-out both; }

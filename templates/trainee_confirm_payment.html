@@ -4,6 +4,7 @@
 
 {% block content %}
 <h2>Confirm payment</h2>
+<div class="form-box">
 <p>
   {{ training.type_name }}, {{ training.training_date.strftime("%d/%m/%Y") }},
   {{ training.start_time }} - {{ training.end_time }}, with {{ training.coach_name }}.
@@ -15,4 +16,5 @@
   <button type="submit" class="btn btn-fittau">Pay &#8362;{{ price }} and register</button>
   <a href="{{ url_for('schedule') }}" class="ms-3">Back to the schedule</a>
 </form>
+</div>
 {% endblock %}
