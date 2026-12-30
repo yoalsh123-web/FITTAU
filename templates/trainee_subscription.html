@@ -29,6 +29,11 @@
 
 <a class="btn btn-fittau" href="{{ url_for('buy_subscription') }}">Buy a subscription</a>
 
+{% if sub.status == "Active" %}
+<h3 class="mt-4">My trainings balance</h3>
+{% include "_usage.html" %}
+{% endif %}
+
 {% if sub.periods %}
 <h3 class="mt-4">My purchases</h3>
 <div class="table-responsive">

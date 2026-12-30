@@ -6,6 +6,16 @@
 <h2>Training schedule</h2>
 <p><a class="btn btn-fittau" href="{{ url_for('new_training') }}">Schedule a new training</a></p>
 
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <a class="btn btn-outline-dark" href="{{ url_for('manager_schedule', week=previous_week) }}">Previous week</a>
+  <strong>{{ sunday.strftime("%d/%m/%Y") }} - {{ saturday.strftime("%d/%m/%Y") }}</strong>
+  <a class="btn btn-outline-dark" href="{{ url_for('manager_schedule', week=next_week) }}">Next week</a>
+  <form action="{{ url_for('manager_schedule') }}" method="get" class="d-flex gap-2 ms-xl-auto">
+    <input type="date" name="week" class="form-control" value="{{ sunday }}" aria-label="Date" required>
+    <button type="submit" class="btn btn-outline-dark">Go</button>
+  </form>
+</div>
+
 {% if trainings %}
 <div class="table-responsive">
   <table class="table align-middle">
@@ -30,6 +40,6 @@
   </table>
 </div>
 {% else %}
-<p>There are no future trainings.</p>
+<p>There are no future trainings in this week.</p>
 {% endif %}
 {% endblock %}

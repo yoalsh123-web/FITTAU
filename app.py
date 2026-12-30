@@ -5,7 +5,7 @@ Run locally:  python app.py   then open http://127.0.0.1:5000
 All routes are in this file, grouped by user type (see ROADMAP.md).
 """
 import os
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 import mysql.connector
@@ -50,7 +50,9 @@ def check_access():
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    # Only a few of the types, as an example for visitors
+    types = db.query_all("SELECT type_name, difficulty, max_participants FROM special_type ORDER BY type_name LIMIT 3")
+    return render_template("index.html", types=types)
 
 
 # ======================= login / register =======================
@@ -225,7 +227,8 @@ def get_subscription(trainee_id):
 
 @app.route("/trainee/subscription")
 def my_subscription():
-    return render_template("trainee_subscription.html", sub=get_subscription(session["user_id"]))
+    return render_template("trainee_subscription.html", sub=get_subscription(session["user_id"]),
+                           usage=get_usage(session["user_id"]))
 
 
 @app.route("/trainee/health", methods=["POST"])
@@ -304,11 +307,72 @@ def schedule():
         GROUP BY t.training_id
         HAVING started = FALSE AND in_window = TRUE
         ORDER BY t.training_date, t.start_time""")
+    for training in trainings:
+        training["to_pay"] = get_price_to_pay(session["user_id"], training)
+
+    # The bar of days. The chosen day comes from the address: ?day=2027-01-11
+    days = sorted({t["training_date"] for t in trainings})
+    chosen = next((d for d in days if d.isoformat() == request.args.get("day")), None)
+    if chosen:
+        trainings = [t for t in trainings if t["training_date"] == chosen]
+
     # training_id -> is_cancelled, to show what this trainee already did
     mine = {r["training_id"]: r["is_cancelled"] for r in
             db.query_all("SELECT training_id, is_cancelled FROM registration WHERE trainee_id = %s",
                          (session["user_id"],))}
-    return render_template("trainee_schedule.html", trainings=trainings, mine=mine)
+    return render_template("trainee_schedule.html", trainings=trainings, mine=mine, days=days, chosen=chosen,
+                           usage=get_usage(session["user_id"]))
+
+
+def get_today():
+    """The date in the database, which works in Israel time (see db.py). The server itself may not."""
+    return db.query_one("SELECT CURDATE() AS today")["today"]
+
+
+def get_sunday(day):
+    """The first day of the week of this date. weekday() gives 0 = Monday ... 6 = Sunday."""
+    return day - timedelta(days=(day.weekday() + 1) % 7)
+
+
+def count_regular(trainee_id, day):
+    """Active registrations to regular trainings in the week of this day (Sunday to Saturday)."""
+    # YEARWEEK(date, 0) gives the same number to all the days from Sunday to Saturday
+    return db.query_one("""
+        SELECT COUNT(*) AS regular_count
+        FROM registration r
+        JOIN training t ON t.training_id = r.training_id
+        WHERE r.trainee_id = %s AND r.is_cancelled = FALSE AND t.type_name IS NULL
+          AND YEARWEEK(t.training_date, 0) = YEARWEEK(%s, 0)""", (trainee_id, day))["regular_count"]
+
+
+def count_free_special(trainee_id, day):
+    """Active registrations without payment to special trainings in the calendar month of this day."""
+    return db.query_one("""
+        SELECT COUNT(*) AS free_count
+        FROM registration r
+        JOIN training t ON t.training_id = r.training_id
+        WHERE r.trainee_id = %s AND r.is_cancelled = FALSE AND r.amount_paid = 0
+          AND t.type_name IS NOT NULL
+          AND YEAR(t.training_date) = YEAR(%s) AND MONTH(t.training_date) = MONTH(%s)""",
+        (trainee_id, day, day))["free_count"]
+
+
+def get_usage(trainee_id):
+    """How many trainings were used and how many are left, for every week and month in the registration window."""
+    today = get_today()
+    window = [today + timedelta(days=n) for n in range(WINDOW_DAYS + 1)]
+    sundays = sorted({get_sunday(day) for day in window})
+    months = sorted({day.replace(day=1) for day in window})
+
+    usage = []
+    for sunday in sundays:
+        saturday = sunday + timedelta(days=6)
+        usage.append({"title": "Regular trainings", "period": f"{sunday:%d/%m} - {saturday:%d/%m}",
+                      "used": count_regular(trainee_id, sunday), "limit": MAX_REGULAR_PER_WEEK})
+    for month in months:
+        usage.append({"title": "Free special trainings", "period": f"{month:%B %Y}",
+                      "used": count_free_special(trainee_id, month), "limit": FREE_SPECIAL_PER_MONTH})
+    return usage
 
 
 def find_registration_problem(trainee_id, training):
@@ -329,16 +393,8 @@ def find_registration_problem(trainee_id, training):
     if training["free_places"] == 0:
         return "This training is full."
 
-    if training["type_name"] is None:
-        # YEARWEEK(date, 0) gives the same number to all the days from Sunday to Saturday
-        week = db.query_one("""
-            SELECT COUNT(*) AS regular_count
-            FROM registration r
-            JOIN training t ON t.training_id = r.training_id
-            WHERE r.trainee_id = %s AND r.is_cancelled = FALSE AND t.type_name IS NULL
-              AND YEARWEEK(t.training_date, 0) = YEARWEEK(%s, 0)""", (trainee_id, training["training_date"]))
-        if week["regular_count"] >= MAX_REGULAR_PER_WEEK:
-            return f"You already have {MAX_REGULAR_PER_WEEK} regular trainings in this week (Sunday to Saturday)."
+    if training["type_name"] is None and count_regular(trainee_id, training["training_date"]) >= MAX_REGULAR_PER_WEEK:
+        return f"You already have {MAX_REGULAR_PER_WEEK} regular trainings in this week (Sunday to Saturday)."
     return None
 
 
@@ -346,15 +402,8 @@ def get_price_to_pay(trainee_id, training):
     """Return 0, or the price of a special training when the free ones of its month are used."""
     if training["type_name"] is None:
         return 0
-    month = db.query_one("""
-        SELECT COUNT(*) AS free_count
-        FROM registration r
-        JOIN training t ON t.training_id = r.training_id
-        WHERE r.trainee_id = %s AND r.is_cancelled = FALSE AND r.amount_paid = 0
-          AND t.type_name IS NOT NULL
-          AND YEAR(t.training_date) = YEAR(%s) AND MONTH(t.training_date) = MONTH(%s)""",
-        (trainee_id, training["training_date"], training["training_date"]))
-    return 0 if month["free_count"] < FREE_SPECIAL_PER_MONTH else training["price"]
+    free_count = count_free_special(trainee_id, training["training_date"])
+    return 0 if free_count < FREE_SPECIAL_PER_MONTH else training["price"]
 
 
 @app.route("/trainee/register/<int:training_id>", methods=["POST"])
@@ -466,9 +515,21 @@ def manager_trainee(trainee_id):
 
 # ----- coaches and certifications -----
 
-@app.route("/manager/coaches", methods=["GET", "POST"])
+@app.route("/manager/coaches")
 def manager_coaches():
-    """List the coaches and add a new one."""
+    """List the coaches. Active coaches first."""
+    coaches = db.query_all("""
+        SELECT c.coach_id, c.first_name, c.last_name, c.phone, c.birth_date, c.removal_date,
+               GROUP_CONCAT(ce.type_name ORDER BY ce.type_name SEPARATOR ', ') AS certifications
+        FROM coach c
+        LEFT JOIN certification ce ON ce.coach_id = c.coach_id
+        GROUP BY c.coach_id
+        ORDER BY c.removal_date IS NOT NULL, c.first_name, c.last_name""")
+    return render_template("manager_coaches.html", coaches=coaches)
+
+
+@app.route("/manager/coaches/new", methods=["GET", "POST"])
+def new_coach():
     form, errors = {}, []
     if request.method == "POST":
         form = {name: request.form.get(name, "").strip() for name, label, max_length in COACH_FIELDS}
@@ -481,15 +542,7 @@ def manager_coaches():
                        (form["coach_id"], form["first_name"], form["last_name"], form["phone"], form["birth_date"]))
             flash("The coach was added. You can choose certifications now.", "success")
             return redirect(url_for("manager_coach", coach_id=form["coach_id"]))
-
-    coaches = db.query_all("""
-        SELECT c.coach_id, c.first_name, c.last_name, c.phone, c.birth_date, c.removal_date,
-               GROUP_CONCAT(ce.type_name ORDER BY ce.type_name SEPARATOR ', ') AS certifications
-        FROM coach c
-        LEFT JOIN certification ce ON ce.coach_id = c.coach_id
-        GROUP BY c.coach_id
-        ORDER BY c.removal_date IS NOT NULL, c.first_name, c.last_name""")
-    return render_template("manager_coaches.html", coaches=coaches, form=form, errors=errors)
+    return render_template("manager_new_coach.html", form=form, errors=errors)
 
 
 @app.route("/manager/coaches/<coach_id>", methods=["GET", "POST"])
@@ -558,42 +611,65 @@ def parse_int(text, low, high):
     return None
 
 
+def read_type_form():
+    """Read the form of a special training type. Return its values and a list of messages (empty = valid)."""
+    form = {name: request.form.get(name, "").strip()
+            for name in ("type_name", "price", "difficulty", "max_participants")}
+    values = {"type_name": form["type_name"],
+              "price": parse_price(form["price"]),
+              "difficulty": parse_int(form["difficulty"], 1, 5),
+              "max_participants": parse_int(form["max_participants"], 1, 20)}
+    errors = []
+    if not values["type_name"] or len(values["type_name"]) > 50:
+        errors.append("Name is required, up to 50 characters.")
+    if values["price"] is None:
+        errors.append("Price must be a positive number.")
+    if values["difficulty"] is None:
+        errors.append("Difficulty must be a whole number from 1 to 5.")
+    if values["max_participants"] is None:
+        errors.append("Max participants must be a whole number from 1 to 20.")
+    return form, values, errors
+
+
+def type_exists(type_name):
+    return db.query_one("SELECT type_name FROM special_type WHERE type_name = %s", (type_name,)) is not None
+
+
 @app.route("/manager/types", methods=["GET", "POST"])
 def manager_types():
-    """List the special training types, create a type, or update one (action = create / update)."""
+    """List the special training types and update one of them."""
     if request.method == "POST":
-        type_name = request.form.get("type_name", "").strip()
-        price = parse_price(request.form.get("price", ""))
-        difficulty = parse_int(request.form.get("difficulty", ""), 1, 5)
-        max_participants = parse_int(request.form.get("max_participants", ""), 1, 20)
-        exists = db.query_one("SELECT type_name FROM special_type WHERE type_name = %s", (type_name,))
-        creating = request.form.get("action") == "create"
-
-        if not type_name or len(type_name) > 50:
-            flash("Name is required, up to 50 characters.", "danger")
-        elif price is None:
-            flash("Price must be a positive number.", "danger")
-        elif difficulty is None:
-            flash("Difficulty must be a whole number from 1 to 5.", "danger")
-        elif max_participants is None:
-            flash("Max participants must be a whole number from 1 to 20.", "danger")
-        elif creating and exists:
-            flash("A training type with this name already exists.", "danger")
-        elif creating:
-            db.execute("""INSERT INTO special_type (type_name, price, difficulty, max_participants)
-                          VALUES (%s, %s, %s, %s)""", (type_name, price, difficulty, max_participants))
-            flash("The training type was created. Certify a coach before you schedule it.", "success")
-        elif not exists:
-            flash("This training type does not exist.", "danger")
+        form, values, errors = read_type_form()
+        if not errors and not type_exists(values["type_name"]):
+            errors.append("This training type does not exist.")
+        if errors:
+            flash(" ".join(errors), "danger")
         else:
             # Payments keep their own amount_paid, so a new price does not change them
             db.execute("""UPDATE special_type SET price = %s, difficulty = %s, max_participants = %s
-                          WHERE type_name = %s""", (price, difficulty, max_participants, type_name))
+                          WHERE type_name = %s""",
+                       (values["price"], values["difficulty"], values["max_participants"], values["type_name"]))
             flash("The training type was updated.", "success")
         return redirect(url_for("manager_types"))
 
     types = db.query_all("SELECT * FROM special_type ORDER BY type_name")
     return render_template("manager_types.html", types=types)
+
+
+@app.route("/manager/types/new", methods=["GET", "POST"])
+def new_type():
+    form, errors = {}, []
+    if request.method == "POST":
+        form, values, errors = read_type_form()
+        if not errors and type_exists(values["type_name"]):
+            errors.append("A training type with this name already exists.")
+        if not errors:
+            db.execute("""INSERT INTO special_type (type_name, price, difficulty, max_participants)
+                          VALUES (%s, %s, %s, %s)""",
+                       (values["type_name"], values["price"], values["difficulty"], values["max_participants"]))
+            flash("The training type was created. Certify a coach before you schedule it.", "success")
+            return redirect(url_for("manager_types"))
+    return render_template("manager_new_type.html", form=form, errors=errors)
 
 
 @app.route("/manager/plans", methods=["GET", "POST"])
@@ -617,12 +693,21 @@ def manager_plans():
 
 @app.route("/manager/schedule")
 def manager_schedule():
-    """All the future trainings, also after the 14 days that trainees can see."""
+    """The future trainings of one week, also after the 14 days that trainees can see."""
+    try:
+        sunday = get_sunday(date.fromisoformat(request.args.get("week", "")))  # any day of the week to show
+        previous_week, next_week = sunday - timedelta(days=7), sunday + timedelta(days=7)
+    except (ValueError, OverflowError):  # no date, or not a valid one
+        sunday = get_sunday(get_today())
+        previous_week, next_week = sunday - timedelta(days=7), sunday + timedelta(days=7)
+    saturday = sunday + timedelta(days=6)
     trainings = db.query_all(TRAINING_SELECT + """
+        WHERE t.training_date BETWEEN %s AND %s
         GROUP BY t.training_id
         HAVING started = FALSE
-        ORDER BY t.training_date, t.start_time""")
-    return render_template("manager_schedule.html", trainings=trainings)
+        ORDER BY t.training_date, t.start_time""", (sunday, saturday))
+    return render_template("manager_schedule.html", trainings=trainings, sunday=sunday, saturday=saturday,
+                           previous_week=previous_week, next_week=next_week)
 
 
 def get_active_coaches():
@@ -738,7 +823,7 @@ def edit_training(training_id):
         db.execute("UPDATE training SET coach_id = %s, type_name = %s, manager_id = %s WHERE training_id = %s",
                    (coach_id, type_name, session["user_id"], training_id))
         flash("The training was updated.", "success")
-        return redirect(url_for("manager_schedule"))
+        return redirect(url_for("manager_schedule", week=training["training_date"]))
 
     pairs = get_certified_pairs()
     if training["registered"] > 0:  # only the coach can be replaced

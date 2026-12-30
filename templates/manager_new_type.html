@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Create a type - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Create a special type</h2>
+{% if errors %}
+<div class="alert alert-danger">
+  <ul class="mb-0">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+<form action="{{ url_for('new_type') }}" method="post" class="form-box row g-3 mx-0">
+  <div class="col-md-4">
+    <label for="type_name" class="form-label">Name</label>
+    <input type="text" id="type_name" name="type_name" class="form-control" value="{{ form.type_name }}" maxlength="50" required>
+  </div>
+  <div class="col-md-2">
+    <label for="price" class="form-label">Price (&#8362;)</label>
+    <input type="number" id="price" name="price" class="form-control" value="{{ form.price }}" min="0.01" step="0.01" required>
+  </div>
+  <div class="col-md-3">
+    <label for="difficulty" class="form-label">Difficulty (1-5)</label>
+    <input type="number" id="difficulty" name="difficulty" class="form-control" value="{{ form.difficulty }}" min="1" max="5" required>
+  </div>
+  <div class="col-md-3">
+    <label for="max_participants" class="form-label">Max participants (1-20)</label>
+    <input type="number" id="max_participants" name="max_participants" class="form-control" value="{{ form.max_participants }}" min="1" max="20" required>
+  </div>
+  <div class="col-12">
+    <button type="submit" class="btn btn-fittau">Create type</button>
+  </div>
+</form>
+<p class="mt-3"><a href="{{ url_for('manager_types') }}">Back to all types</a></p>
+{% endblock %}

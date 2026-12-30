@@ -22,8 +22,25 @@
     </div>
   </section>
 
+  {% if session.get("role") != "manager" %}
+  <section class="container pt-5 pb-4">
+    <h2>Some of our trainings</h2>
+    <div class="row g-4">
+      {% for type in types %}
+      <div class="col-md-4">
+        <div class="report-number h-100">
+          <h3>{{ type.type_name }}</h3>
+          Difficulty {{ type.difficulty }} / 5, up to {{ type.max_participants }} participants
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="text-center mt-4 mb-0">And more special trainings, next to the regular trainings of every day.</p>
+  </section>
+  {% endif %}
+
   {% if not session.get("user_id") %}
-  <section class="container py-5">
+  <section class="container pb-5">
     <h2>Start training</h2>
     <div class="row g-4">
       <div class="col-md-4">

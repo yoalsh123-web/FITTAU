@@ -15,6 +15,12 @@
   <tr><th>Health declaration</th><td>{{ "Signed" if trainee.signed_health else "Not signed" }}</td></tr>
   <tr><th>Subscription</th><td>{{ sub.status }}</td></tr>
 </table>
+{% if not trainee.approved %}
+<form action="{{ url_for('approve_users') }}" method="post">
+  <input type="hidden" name="trainee_id" value="{{ trainee.trainee_id }}">
+  <button type="submit" class="btn btn-fittau">Approve</button>
+</form>
+{% endif %}
 
 <h3>Purchases</h3>
 {% if sub.periods %}

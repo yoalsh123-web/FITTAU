@@ -1,0 +1,10 @@
+{# How many trainings the trainee used and how many are left. Uses: usage, from get_usage in app.py #}
+<div class="usage mb-4">
+  {% for item in usage %}
+  <div class="report-number">
+    {{ item.title }}<br>{{ item.period }}
+    <strong>{{ [item.limit - item.used, 0]|max }} left</strong>
+    {{ item.used }} of {{ item.limit }} used
+  </div>
+  {% endfor %}
+</div>

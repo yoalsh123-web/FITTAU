@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Add a coach - FITTAU{% endblock %}
+
+{% block content %}
+<h2>Add a coach</h2>
+{% if errors %}
+<div class="alert alert-danger">
+  <ul class="mb-0">
+    {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+<form action="{{ url_for('new_coach') }}" method="post" class="form-box row g-3 mx-0">
+  <div class="col-md-4">
+    <label for="first_name" class="form-label">First name</label>
+    <input type="text" id="first_name" name="first_name" class="form-control" maxlength="30" value="{{ form.first_name }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="last_name" class="form-label">Last name</label>
+    <input type="text" id="last_name" name="last_name" class="form-control" maxlength="30" value="{{ form.last_name }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="coach_id" class="form-label">ID number</label>
+    <input type="text" id="coach_id" name="coach_id" class="form-control" pattern="[0-9]{9}" maxlength="9" title="9 digits" value="{{ form.coach_id }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="phone" class="form-label">Phone</label>
+    <input type="tel" id="phone" name="phone" class="form-control" maxlength="15" value="{{ form.phone }}" required>
+  </div>
+  <div class="col-md-4">
+    <label for="birth_date" class="form-label">Birth date</label>
+    <input type="date" id="birth_date" name="birth_date" class="form-control" value="{{ form.birth_date }}" required>
+  </div>
+  <div class="col-12">
+    <button type="submit" class="btn btn-fittau">Add coach</button>
+  </div>
+</form>
+<p class="mt-3"><a href="{{ url_for('manager_coaches') }}">Back to all coaches</a></p>
+{% endblock %}
