@@ -13,7 +13,9 @@
       {% for row in rows %}
       <tr>
         <td>{{ row.training_type }}</td><td>{{ row.trainings }}</td><td>{{ row.registrations }}</td><td>{{ row.cancelled }}</td>
-        <td>{{ row.active }}</td><td>{{ row.places }}</td><td>{{ "%.1f"|format(100 * row.active / row.places) }}%</td>
+        <td>{{ row.active }}</td><td>{{ row.places }}</td>
+        {% set percent = "%.1f"|format(100 * row.active / row.places) %}
+        <td><div class="bar"><div style="width: {{ percent }}%"></div></div>{{ percent }}%</td>
       </tr>
       {% endfor %}
     </tbody>

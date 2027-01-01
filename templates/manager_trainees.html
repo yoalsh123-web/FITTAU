@@ -5,6 +5,14 @@
 {% block content %}
 <h2>Trainees and subscriptions</h2>
 <p>Click a name to see the details and the purchases.</p>
+
+{# The bar of statuses: a link for every status, with the number of trainees #}
+<nav class="day-bar mb-3" aria-label="Subscription status">
+  <a class="{% if not chosen %}active{% endif %}" href="{{ url_for('manager_trainees') }}">All<br>{{ total }}</a>
+  {% for status, count in counts.items() %}
+  <a class="{% if status == chosen %}active{% endif %}" href="{{ url_for('manager_trainees', status=status) }}">{{ status }}<br>{{ count }}</a>
+  {% endfor %}
+</nav>
 <div class="table-responsive">
   <table class="table align-middle">
     <thead>
@@ -17,7 +25,7 @@
         <td>{{ trainee.trainee_id }}</td>
         <td>{{ trainee.phone }}</td>
         <td>{{ trainee.email }}</td>
-        <td>{{ trainee.sub.status if trainee.approved else "Waiting for approval" }}</td>
+        <td>{{ trainee.status }}</td>
         {% if trainee.sub.period %}
         <td>{{ trainee.sub.period.plan_name }}</td>
         <td>{{ trainee.sub.period.start_date.strftime("%d/%m/%Y") }}</td>

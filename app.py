@@ -27,6 +27,7 @@ REGULAR_CAPACITY = 20        # a special training has its own max_participants
 WINDOW_DAYS = 14             # registration window
 MAX_REGULAR_PER_WEEK = 3     # active registrations, Sunday to Saturday
 FREE_SPECIAL_PER_MONTH = 2   # active free registrations, by the month of the training
+MIN_PASSWORD = 8             # characters in a new password
 
 
 # ======================= access control =======================
@@ -137,11 +138,15 @@ def find_person_errors(form, id_field):
     return errors
 
 
-def find_register_errors(form, password):
+def find_register_errors(form, password, password_again):
     """Check the registration form and return a list of messages (empty = valid)."""
     errors = find_text_errors(form, REGISTER_FIELDS)
     if not password:
         errors.append("Password is required.")
+    elif len(password) < MIN_PASSWORD:
+        errors.append(f"Password must have at least {MIN_PASSWORD} characters.")
+    elif password != password_again:
+        errors.append("The two passwords are not the same.")
     if errors:
         return errors
 
@@ -172,7 +177,7 @@ def register():
         form["signed_health"] = "signed_health" in request.form  # an unchecked box is not sent at all
         password = request.form.get("password", "")
 
-        errors = find_register_errors(form, password)
+        errors = find_register_errors(form, password, request.form.get("password_again", ""))
         if errors:
             return render_template("register.html", form=form, errors=errors)
 
@@ -193,7 +198,7 @@ def register():
 def get_subscription(trainee_id):
     """
     Return the subscription of a trainee: status, signed_health, period and all the periods.
-    Status is one of: Active, Not signed, Future, Expired, None.
+    Status is one of: Active, Not signed, Future, Expired, No subscription.
     The last day of a period is start_date + duration_months - 1 day. It is calculated, not stored.
     """
     trainee = db.query_one("SELECT signed_health FROM trainee WHERE trainee_id = %s", (trainee_id,))
@@ -221,7 +226,7 @@ def get_subscription(trainee_id):
     elif periods:
         status, period = "Expired", periods[-1]
     else:
-        status, period = "None", None
+        status, period = "No subscription", None
     return {"status": status, "period": period, "periods": periods, "signed_health": trainee["signed_health"]}
 
 
@@ -241,7 +246,8 @@ def sign_health():
 @app.route("/trainee/buy", methods=["GET", "POST"])
 def buy_subscription():
     """Show the plans with their dates and prices, and buy one of them."""
-    trainee = db.query_one("SELECT approved FROM trainee WHERE trainee_id = %s", (session["user_id"],))
+    # FOR UPDATE: two purchases at the same moment (a double click) are checked one after the other
+    trainee = db.query_one("SELECT approved FROM trainee WHERE trainee_id = %s FOR UPDATE", (session["user_id"],))
     if not trainee["approved"]:
         flash("Only an approved trainee can buy a subscription.", "danger")
         return redirect(url_for("my_subscription"))
@@ -260,6 +266,11 @@ def buy_subscription():
         if plan is None:
             flash("Please choose a plan.", "danger")
             return redirect(url_for("buy_subscription"))
+        # The form sends the start date the trainee saw. After a purchase the next start date is different,
+        # so a second click on the same form does not buy another period.
+        if request.form.get("start_date") != str(last["start_date"]):
+            flash("Your subscription dates changed, so nothing more was bought. See your purchases below.", "warning")
+            return redirect(url_for("my_subscription"))
         # amount_paid keeps the price of today, so a later price change does not affect it
         db.execute("""INSERT INTO purchase (trainee_id, purchase_no, purchase_time, start_date, amount_paid, plan_name)
                       VALUES (%s, %s, NOW(), %s, %s, %s)""",
@@ -307,8 +318,13 @@ def schedule():
         GROUP BY t.training_id
         HAVING started = FALSE AND in_window = TRUE
         ORDER BY t.training_date, t.start_time""")
+    # The weeks (by their Sunday) in which this trainee has no regular trainings left
+    sundays = {get_sunday(t["training_date"]) for t in trainings}
+    full_weeks = [s for s in sundays if count_regular(session["user_id"], s) >= MAX_REGULAR_PER_WEEK]
     for training in trainings:
         training["to_pay"] = get_price_to_pay(session["user_id"], training)
+        training["limit_reached"] = (training["type_name"] is None
+                                     and get_sunday(training["training_date"]) in full_weeks)
 
     # The bar of days. The chosen day comes from the address: ?day=2027-01-11
     days = sorted({t["training_date"] for t in trainings})
@@ -497,11 +513,22 @@ def approve_users():
 
 @app.route("/manager/trainees")
 def manager_trainees():
-    """All the trainees with the status and dates of their subscription."""
+    """All the trainees with the status and dates of their subscription. ?status=Expired shows only this status."""
     trainees = db.query_all("SELECT * FROM trainee ORDER BY last_name, first_name, trainee_id")
     for trainee in trainees:
         trainee["sub"] = get_subscription(trainee["trainee_id"])  # the same rule the trainee sees
-    return render_template("manager_trainees.html", trainees=trainees)
+        trainee["status"] = trainee["sub"]["status"] if trainee["approved"] else "Waiting for approval"
+
+    # The bar of statuses: every status that exists, with its number of trainees
+    all_statuses = [t["status"] for t in trainees]
+    counts = {status: all_statuses.count(status) for status in sorted(set(all_statuses))}
+    chosen = request.args.get("status")
+    if chosen in counts:
+        trainees = [t for t in trainees if t["status"] == chosen]
+    else:
+        chosen = None
+    return render_template("manager_trainees.html", trainees=trainees, counts=counts, chosen=chosen,
+                           total=len(all_statuses))
 
 
 @app.route("/manager/trainees/<trainee_id>")
@@ -819,6 +846,9 @@ def edit_training(training_id):
         if problem:
             flash(problem, "danger")
             return redirect(url_for("edit_training", training_id=training_id))
+        if coach_id == training["coach_id"] and type_name == training["type_name"]:
+            flash("Nothing was changed.", "info")  # the manager that assigned the coach stays the same
+            return redirect(url_for("manager_schedule", week=training["training_date"]))
         # manager_id keeps the last manager that changed the training. Registrations are not touched.
         db.execute("UPDATE training SET coach_id = %s, type_name = %s, manager_id = %s WHERE training_id = %s",
                    (coach_id, type_name, session["user_id"], training_id))
@@ -867,20 +897,26 @@ def manager_reports():
         GROUP BY month
         ORDER BY month""")
 
-    # Report 3. places = capacity of one training * number of trainings of this type.
+    # Report 3. The inner query counts every training, the outer one sums the trainings of each type.
+    # If max_participants was lowered after people registered, their places still count (GREATEST).
     activity = db.query_all(f"""
-        SELECT IFNULL(t.type_name, 'Regular') AS training_type,
-               TIMESTAMP(t.training_date, t.start_time) <= NOW() AS started,
-               COUNT(DISTINCT t.training_id) AS trainings,
-               COUNT(r.trainee_id) AS registrations,
-               COUNT(CASE WHEN r.is_cancelled = TRUE THEN 1 END) AS cancelled,
-               COUNT(CASE WHEN r.is_cancelled = FALSE THEN 1 END) AS active,
-               IFNULL(MAX(st.max_participants), {REGULAR_CAPACITY}) * COUNT(DISTINCT t.training_id) AS places
-        FROM training t
-        LEFT JOIN special_type st ON st.type_name = t.type_name
-        LEFT JOIN registration r ON r.training_id = t.training_id
-        GROUP BY t.type_name, started
-        ORDER BY t.type_name IS NOT NULL, t.type_name""")
+        SELECT IFNULL(type_name, 'Regular') AS training_type, started,
+               COUNT(*) AS trainings,
+               SUM(active + cancelled) AS registrations,
+               SUM(cancelled) AS cancelled,
+               SUM(active) AS active,
+               SUM(GREATEST(capacity, active)) AS places
+        FROM (SELECT t.training_id, t.type_name,
+                     TIMESTAMP(t.training_date, t.start_time) <= NOW() AS started,
+                     IFNULL(st.max_participants, {REGULAR_CAPACITY}) AS capacity,
+                     COUNT(CASE WHEN r.is_cancelled = TRUE THEN 1 END) AS cancelled,
+                     COUNT(CASE WHEN r.is_cancelled = FALSE THEN 1 END) AS active
+              FROM training t
+              LEFT JOIN special_type st ON st.type_name = t.type_name
+              LEFT JOIN registration r ON r.training_id = t.training_id
+              GROUP BY t.training_id) AS one_training
+        GROUP BY type_name, started
+        ORDER BY type_name IS NOT NULL, type_name""")
     return render_template("manager_reports.html", subscriptions=subscriptions, income=income,
                            held=[a for a in activity if a["started"]],
                            upcoming=[a for a in activity if not a["started"]])
@@ -891,6 +927,12 @@ def manager_reports():
 @app.errorhandler(404)
 def not_found(e):
     return render_template("error.html", message="Page not found"), 404
+
+
+@app.errorhandler(405)
+def wrong_method(e):
+    """The address exists, but only as the target of a form (POST), and it was opened directly."""
+    return render_template("error.html", message="This page cannot be opened directly."), 405
 
 
 @app.errorhandler(mysql.connector.Error)

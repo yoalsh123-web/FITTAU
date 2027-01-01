@@ -70,6 +70,12 @@ h4 { font-size: 1.25rem; margin-top: 1.25rem; }
 .table td { font-size: 0.95rem; white-space: nowrap; }  /* wide tables scroll sideways on a phone */
 .table thead th { background: var(--black); color: var(--accent); font-family: var(--title-font); font-size: 1.05rem; text-transform: uppercase; white-space: nowrap; }
 .table .form-control { min-width: 5.5rem; }
+/* The last column has the buttons. It stays in view when a wide table scrolls sideways on a phone */
+.table-action tr > :last-child { position: sticky; right: 0; }
+@media (max-width: 767px) { .table-action td { white-space: normal; } }  /* narrow columns, so the training is also in view */
+/* The occupancy bar in the reports */
+.bar { display: inline-block; width: 7rem; height: 0.8rem; margin-right: 0.5rem; background: var(--field); }
+.bar div { height: 100%; background: var(--accent); }
 .table tfoot th { border-top: 2px solid var(--black); }
 .report-number { background: var(--black); color: #fff; padding: 1rem; text-align: center; }
 .report-number strong { display: block; color: var(--accent); font-family: var(--poster-font); font-weight: 400; font-size: 2.8rem; line-height: 1.2; }

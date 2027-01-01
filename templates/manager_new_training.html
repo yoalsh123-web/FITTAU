@@ -31,7 +31,7 @@
           {% elif slot.started %}
             In the past
           {% else %}
-          <form action="{{ url_for('new_training') }}" method="post" class="d-flex gap-2">
+          <form action="{{ url_for('new_training') }}" method="post" class="d-flex flex-column flex-md-row gap-2">
             <input type="hidden" name="training_date" value="{{ training_date }}">
             <input type="hidden" name="start_time" value="{{ slot.start_time }}">
             {% with is_special = slot.slot_type == "special", selected = "" %}

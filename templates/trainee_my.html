@@ -5,7 +5,7 @@
 {# The same table is used for the upcoming and the past trainings #}
 {% macro registrations_table(registrations, can_cancel) %}
 <div class="table-responsive">
-  <table class="table align-middle">
+  <table class="table align-middle {{ 'table-action' if can_cancel }}">
     <thead>
       <tr><th>Date</th><th>Time</th><th>Training</th><th>Difficulty</th><th>Coach</th><th>Paid</th><th>Status</th>{% if can_cancel %}<th></th>{% endif %}</tr>
     </thead>
@@ -22,7 +22,7 @@
         {% if can_cancel %}
         <td>
           {% if not reg.is_cancelled %}
-          <form action="{{ url_for('cancel_registration', training_id=reg.training_id) }}" method="post">
+          <form action="{{ url_for('cancel_registration', training_id=reg.training_id) }}" method="post" onsubmit="return confirm('Cancel this training? You cannot register to it again.')">
             <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
           </form>
           {% endif %}

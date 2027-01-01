@@ -16,7 +16,7 @@
 
 {% if trainings %}
 <div class="table-responsive">
-  <table class="table align-middle">
+  <table class="table align-middle table-action">
     <thead>
       <tr><th>Date</th><th>Time</th><th>Training</th><th>Difficulty</th><th>Coach</th><th>Price</th><th>Free places</th><th></th></tr>
     </thead>
@@ -35,6 +35,8 @@
             {{ "Cancelled" if mine[training.training_id] else "Registered" }}
           {% elif training.free_places == 0 %}
             Full
+          {% elif training.limit_reached %}
+            Weekly limit
           {% else %}
           <form action="{{ url_for('register_training', training_id=training.training_id) }}" method="post">
             <button type="submit" class="btn btn-fittau btn-sm">Register</button>

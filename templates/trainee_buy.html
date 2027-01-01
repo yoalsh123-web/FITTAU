@@ -13,8 +13,9 @@
         <h3>{{ plan.plan_name }}</h3>
         <p class="fs-4 mb-1">&#8362;{{ plan.price }}</p>
         <p>{{ plan.duration_months }} month{{ "s" if plan.duration_months > 1 }}, from {{ plan.start_date.strftime("%d/%m/%Y") }} to {{ plan.end_date.strftime("%d/%m/%Y") }}</p>
-        <form action="{{ url_for('buy_subscription') }}" method="post">
+        <form action="{{ url_for('buy_subscription') }}" method="post" onsubmit="return confirm('Buy this subscription?')">
           <input type="hidden" name="plan_name" value="{{ plan.plan_name }}">
+          <input type="hidden" name="start_date" value="{{ plan.start_date }}">
           <button type="submit" class="btn btn-fittau">Pay &#8362;{{ plan.price }}</button>
         </form>
       </div>

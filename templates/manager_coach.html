@@ -21,7 +21,7 @@
 
 <h3 class="mt-4">Remove from the studio</h3>
 <p>The coach will not be available for new trainings. Trainings that were already assigned stay with this coach until you replace the coach in them.</p>
-<form action="{{ url_for('remove_coach', coach_id=coach.coach_id) }}" method="post">
+<form action="{{ url_for('remove_coach', coach_id=coach.coach_id) }}" method="post" onsubmit="return confirm('Remove this coach from the studio?')">
   <button type="submit" class="btn btn-outline-danger">Remove coach</button>
 </form>
 {% endif %}
